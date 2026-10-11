@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tohfey Business Management Portal</title>
+  <meta name="description" content="Manage Tohfey products, categories, pricing, and multi-media galleries.">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- 1. SECURE BUSINESS LOGIN SCREEN -->
+  <div id="loginScreen" class="admin-screen active">
+    <div class="login-card-wrapper">
+      <div class="login-card">
+        <div class="login-brand">
+          <img src="./tohfey-crest.png" alt="Tales of Tohfey Crest" class="admin-login-crest">
+          <img src="./tohfey-wordmark.png" alt="Tales of tohfey" class="admin-login-wordmark">
+          <div class="portal-badge">PORTAL ACCESS</div>
+        </div>
+
+        <div class="login-header">
+          <h2>Business Sign In</h2>
+          <p>Enter your authorized Tohfey ID and security key to manage products and categories.</p>
+        </div>
+
+        <form id="loginForm" class="admin-form">
+          <div id="loginError" class="login-error-msg" style="display: none;"></div>
+
+          <div class="form-group">
+            <label for="businessId">Business ID / Email</label>
+            <div class="input-with-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <input type="text" id="businessId" value="admin@tohfey.com" placeholder="e.g. admin@tohfey.com" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="businessPassword">Security Password</label>
+            <div class="input-with-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              <input type="password" id="businessPassword" value="tohfey2026" placeholder="Enter password" required>
+            </div>
+          </div>
+
+          <div class="login-hint-box">
+            <span>Default ID: <strong>admin@tohfey.com</strong></span>
+            <span>Password: <strong>tohfey2026</strong></span>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full btn-login">
+            <span>Unlock Dashboard</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </form>
+
+        <div class="login-footer-link">
+          <a href="./index.html">&larr; Return to Customer Storefront</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. BUSINESS DASHBOARD SCREEN -->
+  <div id="dashboardScreen" class="admin-screen">
+    <!-- Dashboard Top Bar -->
+    <header class="admin-navbar">
+      <div class="admin-container nav-flex">
+        <div class="admin-brand">
+          <img src="./tohfey-crest.png" alt="Tohfey Crest" class="admin-nav-crest">
+          <div class="brand-text">
+            <h3>TOHFEY</h3>
+            <span>BUSINESS SUITE</span>
+          </div>
+        </div>
+
+        <div class="admin-nav-actions">
+          <button id="cloudStatusBtn" class="cloud-status-badge status-checking" title="Configure Supabase Cloud Database">
+            <span class="status-dot"></span>
+            <span id="cloudStatusText">Connecting Cloud...</span>
+          </button>
+          <a href="./index.html" class="btn btn-outline btn-sm" title="Go to Customer Storefront">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            <span>Customer Storefront</span>
+          </a>
+          <button id="logoutBtn" class="btn btn-logout btn-sm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <div class="admin-container">
+
+        <!-- Cloud Sync Notification Banner -->
+        <div id="cloudNoticeBanner" class="cloud-notice-banner" style="display: none;">
+          <div class="banner-icon">☁️</div>
+          <div class="banner-content">
+            <strong>Enable Worldwide Sync:</strong> Connect your free Supabase database so your product changes and photos appear instantly to all customers on Vercel!
+          </div>
+          <button id="bannerSetupCloudBtn" class="btn btn-sm btn-primary">Connect Supabase</button>
+        </div>
+
+        <!-- Stat Row -->
+        <div class="admin-stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon">🛍️</div>
+            <div class="stat-content">
+              <span class="stat-num" id="statProductsCount">0</span>
+              <span class="stat-label">Total Products</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">🏷️</div>
+            <div class="stat-content">
+              <span class="stat-num" id="statCategoriesCount">0</span>
+              <span class="stat-label">Active Categories</span>
+            </div>
+          </div>
+          <div class="stat-card stat-card-orders">
+            <div class="stat-icon">📦</div>
+            <div class="stat-content">
+              <span class="stat-num" id="statOrdersTotal">0</span>
+              <span class="stat-label">Total Orders</span>
+            </div>
+          </div>
+          <div class="stat-card stat-card-pending">
+            <div class="stat-icon">🕐</div>
+            <div class="stat-content">
+              <span class="stat-num" id="statOrdersPending">0</span>
+              <span class="stat-label">Pending Action</span>
+            </div>
+          </div>
+          <div class="stat-card stat-card-revenue">
+            <div class="stat-icon">💰</div>
+            <div class="stat-content">
+              <span class="stat-num" id="statOrdersRevenue">₹0</span>
+              <span class="stat-label">Total Bookings</span>
+            </div>
+          </div>
+          <div class="stat-card stat-reset-card">
+            <button id="resetDataBtn" class="btn-text-danger" title="Restore original seed sample items">
+              ↺ Reset Default Catalog
+            </button>
+          </div>
+        </div>
+
+        <!-- Section Navigation Tabs -->
+        <div class="admin-tabs-nav">
+          <button class="admin-tab-link active" data-target="tabOrders" id="tabBtnOrders">
+            <span>📦 Orders Pipeline <span class="order-badge-pill" id="orderPendingBadge">0</span></span>
+          </button>
+          <button class="admin-tab-link" data-target="tabProducts" id="tabBtnProducts">
+            <span>🛍️ Products Inventory</span>
+          </button>
+          <button class="admin-tab-link" data-target="tabCategories" id="tabBtnCategories">
+            <span>🏷️ Category Architecture</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: ORDERS MANAGEMENT (PRIMARY DEFAULT) -->
+        <div id="tabOrders" class="admin-tab-pane active">
+          <div class="pane-header">
+            <div>
+              <h2>📦 Customer Orders Pipeline</h2>
+              <p>Review customer bookings, manage fulfillment status, chat directly on WhatsApp, and add internal notes.</p>
+            </div>
+            <div class="pane-header-actions">
+              <button type="button" id="addSampleOrderBtn" class="btn btn-primary btn-sm">
+                <span>🪄 Add Sample Order</span>
+              </button>
+              <button type="button" id="refreshOrdersBtn" class="btn btn-outline btn-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                <span>Refresh</span>
+              </button>
+              <button type="button" id="exportOrdersCsvBtn" class="btn btn-outline btn-sm">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Orders Filter & Search Toolbar -->
+          <div class="orders-toolbar">
+            <div class="search-wrap orders-search-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="ordersSearchInput" placeholder="Search by Order ID, customer name, phone, city...">
+            </div>
+
+            <!-- Status Filter Pills -->
+            <div class="orders-status-pills" id="orderStatusFilters">
+              <button type="button" class="status-pill active" data-status="all">All <span class="pill-count" id="countStatusAll">0</span></button>
+              <button type="button" class="status-pill" data-status="pending">Pending <span class="pill-count" id="countStatusPending">0</span></button>
+              <button type="button" class="status-pill" data-status="confirmed">Confirmed <span class="pill-count" id="countStatusConfirmed">0</span></button>
+              <button type="button" class="status-pill" data-status="preparing">Preparing <span class="pill-count" id="countStatusPreparing">0</span></button>
+              <button type="button" class="status-pill" data-status="shipped">Shipped <span class="pill-count" id="countStatusShipped">0</span></button>
+              <button type="button" class="status-pill" data-status="delivered">Delivered <span class="pill-count" id="countStatusDelivered">0</span></button>
+              <button type="button" class="status-pill" data-status="cancelled">Cancelled <span class="pill-count" id="countStatusCancelled">0</span></button>
+            </div>
+          </div>
+
+          <!-- Orders Table Container -->
+          <div class="orders-table-wrapper">
+            <table class="orders-table" id="ordersTable">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Date &amp; Time</th>
+                  <th>Customer</th>
+                  <th>Item &amp; Qty</th>
+                  <th>Amount</th>
+                  <th>Payment</th>
+                  <th>Status</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody">
+                <!-- Injected dynamically -->
+              </tbody>
+            </table>
+
+            <!-- Empty State -->
+            <div id="ordersEmptyState" class="empty-orders-state" style="display: none;">
+              <div class="empty-icon">📦</div>
+              <h3>No Orders Placed Yet</h3>
+              <p>When customers order from the storefront, their orders appear here automatically. You can also add a sample order right now to test the "Manage" system.</p>
+              <button type="button" id="emptySampleOrderBtn" class="btn btn-primary" style="margin-top: 14px;">
+                <span>🪄 Add a Sample Order to Test "Manage"</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PRODUCTS MANAGEMENT -->
+        <div id="tabProducts" class="admin-tab-pane">
+          <!-- Helpful Shortcut Banner to Orders -->
+          <div class="orders-tab-shortcut-banner">
+            <div class="shortcut-banner-content">
+              <span>📦 <strong>Looking for Customer Orders?</strong> Customer bookings and orders are managed under the <button type="button" class="btn-text-gold" id="shortcutToOrdersTab">📦 Orders Pipeline Tab</button>.</span>
+            </div>
+          </div>
+
+          <div class="pane-header">
+            <div>
+              <h2>Products Inventory</h2>
+              <p>Manage offerings, update prices, and upload multi-image &amp; video showcases.</p>
+            </div>
+            <button id="openNewProductBtn" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Add New Product</span>
+            </button>
+          </div>
+
+          <!-- Filter Toolbar -->
+          <div class="filter-toolbar">
+            <div class="search-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="text" id="adminSearchInput" placeholder="Search product name, category...">
+            </div>
+            <div class="category-filter-wrap">
+              <select id="adminCategorySelect">
+                <option value="All">All Categories</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Products Table / Grid -->
+          <div class="admin-products-table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th class="col-product">Product</th>
+                  <th class="col-category">Category</th>
+                  <th class="col-price">Price</th>
+                  <th class="col-media">Media</th>
+                  <th class="col-badge">Badge</th>
+                  <th class="col-spotlight">Highlights Belt</th>
+                  <th class="col-actions" style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminProductsTableBody">
+                <!-- Injected dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: CATEGORY ARCHITECTURE -->
+        <div id="tabCategories" class="admin-tab-pane">
+          <div class="pane-header">
+            <div>
+              <h2>Category Architecture</h2>
+              <p>Add new categories or delete existing ones. Changes instantly update the storefront menu filter.</p>
+            </div>
+          </div>
+
+          <div class="categories-management-layout">
+            <!-- Add New Category Form -->
+            <div class="add-category-card">
+              <h3>Add New Category</h3>
+              <form id="addCategoryForm" class="admin-form">
+                <div class="form-group">
+                  <label for="newCatName">Category Name</label>
+                  <input type="text" id="newCatName" placeholder="e.g. Wedding Favours" required>
+                </div>
+                <div class="form-group">
+                  <label for="newCatIcon">Icon / Emoji</label>
+                  <input type="text" id="newCatIcon" placeholder="e.g. 💍" value="✨" maxlength="4">
+                </div>
+                <div class="form-group">
+                  <label for="newCatDesc">Short Description</label>
+                  <textarea id="newCatDesc" rows="2" placeholder="Brief description of this collection"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Create Category</button>
+              </form>
+            </div>
+
+            <!-- Existing Categories List -->
+            <div class="existing-categories-card">
+              <h3>Active Categories</h3>
+              <div class="categories-list" id="categoriesList">
+                <!-- Injected dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- 3. PRODUCT EDIT / CREATE MODAL -->
+  <div id="productModal" class="admin-modal">
+    <div class="admin-modal-backdrop" id="productModalBackdrop"></div>
+    <div class="admin-modal-dialog">
+      <div class="modal-top">
+        <h3 id="productModalTitle">Add New Product</h3>
+        <button id="productModalClose" class="modal-close-btn">&times;</button>
+      </div>
+
+      <form id="productForm" class="modal-product-form">
+        <input type="hidden" id="editProductId" value="">
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="prodName">Product Title *</label>
+            <input type="text" id="prodName" placeholder="e.g. Royal Emerald Velvet Box" required>
+          </div>
+          <div class="form-group">
+            <label for="prodCategory">Category *</label>
+            <select id="prodCategory" required>
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="prodPrice">Price (in ₹) *</label>
+            <input type="number" id="prodPrice" placeholder="e.g. 2999" min="0" step="1" required>
+          </div>
+          <div class="form-group">
+            <label for="prodBadge">Promotional Badge (Optional)</label>
+            <input type="text" id="prodBadge" placeholder="e.g. Best Seller, Handcrafted, New">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="prodDesc">Product Description</label>
+          <textarea id="prodDesc" rows="3" placeholder="Describe the materials, unboxing details, and personalization features..."></textarea>
+        </div>
+
+        <!-- MULTI-MEDIA MANAGER SECTION -->
+        <div class="media-manager-section">
+          <div class="media-section-header">
+            <div>
+              <h4>Swipeable Media Gallery</h4>
+              <p class="media-help-text">Add multiple images and video clips. Users will be able to swipe through them on the product card.</p>
+            </div>
+            <span class="media-count-indicator" id="currentMediaCount">0 items</span>
+          </div>
+
+          <!-- Media Preview Grid -->
+          <div class="media-items-grid" id="mediaItemsGrid">
+            <!-- Media thumbnail tiles with delete button -->
+          </div>
+
+          <!-- Add Media Controls -->
+          <div class="media-add-toolbar">
+            <!-- File Upload -->
+            <label class="btn-file-upload">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              <span>Upload Local Image</span>
+              <input type="file" id="mediaFileInput" accept="image/*" style="display: none;">
+            </label>
+
+            <!-- URL Input -->
+            <div class="media-url-input-group">
+              <select id="mediaTypeSelect">
+                <option value="image">Image URL</option>
+                <option value="video">Video URL (MP4)</option>
+              </select>
+              <input type="url" id="mediaUrlInput" placeholder="https://... or paste image/video link">
+              <button type="button" id="addMediaUrlBtn" class="btn btn-outline btn-sm">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-bottom-actions">
+          <button type="button" id="cancelProductBtn" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveProductBtn">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. CLOUD DATABASE & STORAGE SETTINGS MODAL -->
+  <div id="cloudModal" class="admin-modal">
+    <div class="admin-modal-backdrop" id="cloudModalBackdrop"></div>
+    <div class="admin-modal-dialog cloud-modal-dialog">
+      <div class="modal-top">
+        <div>
+          <h3>Supabase Cloud Database &amp; Storage</h3>
+          <p class="modal-subtitle">Connect your free Supabase project to sync products worldwide on Vercel</p>
+        </div>
+        <button id="cloudModalClose" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="cloud-modal-content">
+        <div class="cloud-guide-card">
+          <div class="guide-step">
+            <span class="step-badge">1</span>
+            <div>
+              <strong>Create Free Project</strong>
+              <p>Create a free account at <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> and start a new project.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-badge">2</span>
+            <div>
+              <strong>Run SQL Setup</strong>
+              <p>Open <strong>SQL Editor</strong> in Supabase, paste the contents of <code>supabase_setup.sql</code> and click <strong>Run</strong>.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-badge">3</span>
+            <div>
+              <strong>Paste API Credentials</strong>
+              <p>Under <strong>Project Settings &rarr; API</strong>, copy the <strong>Project URL</strong> and <strong>Anon Public Key</strong> below.</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="cloudConfigForm" class="cloud-form">
+          <div class="form-group">
+            <label for="cloudSupabaseUrl">Supabase Project URL *</label>
+            <input type="url" id="cloudSupabaseUrl" placeholder="https://your-project-id.supabase.co" required>
+          </div>
+          <div class="form-group">
+            <label for="cloudSupabaseKey">Anon Public Key *</label>
+            <textarea id="cloudSupabaseKey" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required></textarea>
+          </div>
+
+          <div id="cloudTestFeedback" class="cloud-feedback" style="display:none;"></div>
+
+          <div class="cloud-actions-row">
+            <button type="button" id="testCloudBtn" class="btn btn-outline">
+              <span id="testCloudBtnText">Test Connection</span>
+            </button>
+            <button type="submit" id="saveCloudBtn" class="btn btn-primary">
+              <span id="saveCloudBtnText">Save &amp; Connect</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="cloud-extra-tools">
+          <h4>Catalog Cloud Tools</h4>
+          <div class="tools-row">
+            <button type="button" id="pushSeedsBtn" class="btn btn-outline btn-sm">
+              <span>☁️ Upload Default Catalog to Supabase</span>
+            </button>
+            <button type="button" id="disconnectCloudBtn" class="btn btn-logout btn-sm">
+              <span>Disconnect Cloud</span>
+            </button>
+          </div>
+          <div id="cloudToolsFeedback" class="cloud-feedback" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. ORDER DETAILS & MANAGEMENT MODAL -->
+  <div id="orderManageModal" class="admin-modal">
+    <div class="admin-modal-backdrop" id="orderManageModalBackdrop"></div>
+    <div class="admin-modal-dialog order-manage-dialog">
+      <div class="modal-top">
+        <div>
+          <div class="order-modal-header-id">
+            <span class="order-id-badge" id="modalOrderIdBadge">TF-XXXXXX</span>
+            <span class="order-status-badge" id="modalOrderStatusBadge">Pending</span>
+          </div>
+          <p class="modal-subtitle" id="modalOrderDateSubtitle">Placed on --</p>
+        </div>
+        <button id="orderManageModalClose" class="modal-close-btn">&times;</button>
+      </div>
+
+      <div class="order-manage-content">
+        <!-- 2 Column Layout -->
+        <div class="order-manage-grid">
+          <!-- Left: Customer & Delivery Details -->
+          <div class="order-manage-col">
+            <div class="order-info-card">
+              <h4>👤 Customer Information</h4>
+              <div class="info-row">
+                <span class="info-label">Name:</span>
+                <strong id="modalCustomerName">-</strong>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Phone:</span>
+                <span id="modalCustomerPhone">-</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Email:</span>
+                <span id="modalCustomerEmail">-</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Delivery City:</span>
+                <strong id="modalDeliveryCity">-</strong>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Address:</span>
+                <span id="modalDeliveryAddress" style="white-space: pre-wrap;">-</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Preferred Date:</span>
+                <strong id="modalDeliveryDate" style="color: var(--accent-gold);">-</strong>
+              </div>
+            </div>
+
+            <!-- Special Instructions Card -->
+            <div class="order-info-card" id="modalSpecialNotesCard">
+              <h4>📝 Special Instructions</h4>
+              <p id="modalSpecialInstructions" class="special-notes-text">-</p>
+            </div>
+          </div>
+
+          <!-- Right: Item, Status Changer & Notes -->
+          <div class="order-manage-col">
+            <div class="order-info-card">
+              <h4>🎁 Order Item &amp; Payment</h4>
+              <div class="info-row">
+                <span class="info-label">Product:</span>
+                <strong id="modalProductName">-</strong>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Category:</span>
+                <span id="modalProductCategory">-</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Quantity:</span>
+                <span id="modalProductQuantity">1</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Total Amount:</span>
+                <strong class="price-highlight" id="modalTotalAmount">₹0</strong>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Payment Method:</span>
+                <span id="modalPaymentMethod">-</span>
+              </div>
+            </div>
+
+            <!-- Status Changer -->
+            <div class="order-info-card order-status-card">
+              <h4>⚙️ Update Order Status</h4>
+              <div class="status-change-row">
+                <select id="modalStatusSelect" class="status-select-input">
+                  <option value="pending">🕐 Pending</option>
+                  <option value="confirmed">✅ Confirmed</option>
+                  <option value="preparing">🎁 Preparing</option>
+                  <option value="shipped">🚚 Shipped</option>
+                  <option value="delivered">🎉 Delivered</option>
+                  <option value="cancelled">❌ Cancelled</option>
+                </select>
+                <button type="button" id="modalUpdateStatusBtn" class="btn btn-primary btn-sm">Update Status</button>
+              </div>
+              <div class="status-change-note-wrap">
+                <input type="text" id="modalStatusNoteInput" placeholder="Optional update note (shown in tracking)...">
+              </div>
+            </div>
+
+            <!-- Admin Internal Notes -->
+            <div class="order-info-card">
+              <h4>🔒 Internal Admin Notes</h4>
+              <textarea id="modalAdminNotesInput" rows="2" placeholder="Private notes, tracking courier AWB, vendor details..."></textarea>
+              <button type="button" id="modalSaveNotesBtn" class="btn btn-outline btn-sm" style="margin-top: 8px;">Save Internal Notes</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timeline Section -->
+        <div class="order-modal-timeline-section">
+          <h4>📜 Status History &amp; Audit Log</h4>
+          <div class="modal-history-list" id="modalHistoryList">
+            <!-- Timeline nodes -->
+          </div>
+        </div>
+
+        <!-- Quick Action Footer -->
+        <div class="order-modal-bottom-actions">
+          <a href="#" target="_blank" class="btn btn-whatsapp-direct" id="modalWhatsAppCustomerBtn">
+            <span>💬 Chat Customer on WhatsApp</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./admin.js"></script>
+</body>
+</html>

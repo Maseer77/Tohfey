@@ -1,0 +1,246 @@
+{
+  "categories": [
+    {
+      "id": "hampers",
+      "name": "Hampers",
+      "icon": "🎁",
+      "description": "Curated bespoke gift boxes for every memorable celebration",
+      "sort_order": 1
+    },
+    {
+      "id": "bouquets",
+      "name": "Bouquets",
+      "icon": "💐",
+      "description": "Artisanal everlasting blooms and handcrafted luxury floral creations",
+      "sort_order": 2
+    },
+    {
+      "id": "nikahnama",
+      "name": "Nikahnama",
+      "icon": "📜",
+      "description": "Custom Islamic marriage contracts with gold leaf foil & velvet cases",
+      "sort_order": 3
+    },
+    {
+      "id": "keepsakes",
+      "name": "Keepsakes",
+      "icon": "✨",
+      "description": "Personalized memory capsules, polaroid folios, and engraved treasures",
+      "sort_order": 4
+    }
+  ],
+  "highlightConfig": {
+    "enabled": true,
+    "title": "Curated Highlights & Specials",
+    "subtitle": "Handpicked signature keepsakes, limited floral creations, and bespoke gifts crafted to leave a lasting impression.",
+    "badge": "ARTISANAL SPOTLIGHT",
+    "speed": "normal"
+  },
+  "products": [
+    {
+      "id": "hamper-signature-noir",
+      "name": "The Royal Velvet & Gold Hamper",
+      "category": "Hampers",
+      "price": 3899,
+      "badge": "Best Seller",
+      "is_highlighted": true,
+      "highlight_badge": "Curator's Choice",
+      "description": "A lavish midnight velvet chest containing an 18K gold pendant, artisanal lavender soy candle, gold-trimmed thermal tumbler, hand-tied eternal botanicals, and bespoke embossed letter cards.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Royal Velvet Hamper Overview"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1513201099705-a9742e15a5ab?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Handcrafted Packaging Detail"
+        },
+        {
+          "type": "video",
+          "url": "https://assets.mixkit.co/videos/preview/mixkit-gift-wrapped-in-brown-paper-and-a-red-ribbon-42008-large.mp4",
+          "caption": "Unboxing Teaser Video"
+        }
+      ]
+    },
+    {
+      "id": "hamper-blush-romance",
+      "name": "Blush & Champagne Celebration Box",
+      "category": "Hampers",
+      "price": 3250,
+      "badge": "Popular",
+      "description": "Exquisite blush silk box loaded with hand-dipped chocolates, sparkling cider flute, rose quartz facial roller, and personalized photo accordion card.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Blush Gift Box Presentation"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1528740561666-dc2479dc08ab?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Gourmet Delights Inside"
+        }
+      ]
+    },
+    {
+      "id": "hamper-gentlemans-craft",
+      "name": "The Executive Noir Grooming Hamper",
+      "category": "Hampers",
+      "price": 4100,
+      "badge": "Luxury",
+      "description": "Sleek matte obsidian gift chest featuring personalized Italian leather wallet, Sandalwood & Cedar cologne, stainless watch holder, and dark roast artisanal beans.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Executive Hamper Suite"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1621607512022-6aecc4fed814?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Bespoke Leather Accessories"
+        }
+      ]
+    },
+    {
+      "id": "bouquet-crimson-velvet",
+      "name": "Eternal Crimson & Gold Preserved Bouquet",
+      "category": "Bouquets",
+      "price": 2699,
+      "badge": "Handcrafted",
+      "is_highlighted": true,
+      "highlight_badge": "Seasonal Special",
+      "description": "Hand-bundled Colombian preserved crimson roses surrounded by golden baby’s breath and Italian ruscus. Maintains natural vibrancy for up to 3 years without watering.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Preserved Roses in Tohfey Satin Wrap"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Close-up of Golden Foliage"
+        },
+        {
+          "type": "video",
+          "url": "https://assets.mixkit.co/videos/preview/mixkit-hands-holding-a-bouquet-of-white-roses-42007-large.mp4",
+          "caption": "Floral Handcrafted Showcase"
+        }
+      ]
+    },
+    {
+      "id": "bouquet-meadow-whisper",
+      "name": "Pastel Meadow Silk & Dried Blossom Cascade",
+      "category": "Bouquets",
+      "price": 2199,
+      "badge": "Eco-Luxury",
+      "description": "Dreamy arrangement of dried lagurus (bunny tails), eucalyptus, champagne hydrangeas, and ivory gypsophila wrapped in textured Japanese cotton paper.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Pastel Meadow Arrangement"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Delicate Botanical Textures"
+        }
+      ]
+    },
+    {
+      "id": "nikah-royal-emerald",
+      "name": "Grand Ottoman Gold-Foil Nikahnama",
+      "category": "Nikahnama",
+      "price": 4899,
+      "badge": "Signature",
+      "is_highlighted": true,
+      "highlight_badge": "Artisanal Royal",
+      "description": "Exquisite Islamic marriage certificate embossed on 350 GSM handmade archival deckle-edge cotton paper with genuine 24K gold foil calligraphy, enclosed inside an embroidered emerald green velvet folio.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1584824486509-112e4181ff6b?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Ottoman Gold Leaf Calligraphy"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Embroidered Velvet Presentation Box"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Custom Signature Quill & Ink Pen"
+        }
+      ]
+    },
+    {
+      "id": "nikah-minimalist-ivory",
+      "name": "Minimalist Ivory & Blush Illuminated Contract",
+      "category": "Nikahnama",
+      "price": 3600,
+      "badge": "Bespoke",
+      "description": "Contemporary Thuluth calligraphy bordered with subtle blush watercolored arabesques, personalized with bride & groom signatures, family witness seals, and a clear acrylic floating stand.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Illuminated Arabesque Detailing"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Handmade Deckle-Edge Parchment"
+        }
+      ]
+    },
+    {
+      "id": "keepsake-polaroid-vault",
+      "name": "Vintage Leatherette Polaroid Keepsake Album",
+      "category": "Keepsakes",
+      "price": 1950,
+      "badge": "Most Gifted",
+      "is_highlighted": true,
+      "highlight_badge": "Trending Kept",
+      "description": "Supple vegan leather mini-album embossed with custom initials. Holds 24 custom-printed retro polaroids with handwritten captions and golden metallic corner protectors.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Vintage Polaroid Album & Prints"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Custom Initial Embossing"
+        }
+      ]
+    },
+    {
+      "id": "keepsake-glass-memory-capsule",
+      "name": "Brass & Beveled Glass Memory Casket",
+      "category": "Keepsakes",
+      "price": 2450,
+      "badge": "Artisanal",
+      "is_highlighted": true,
+      "highlight_badge": "Handcrafted",
+      "description": "Hand-soldered brass keepsake box with faceted beveled glass panels, velvet interior cushion, and custom brass engraved plaque for wedding rings, vows, or milestone memories.",
+      "media": [
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Brass & Beveled Glass Casket"
+        },
+        {
+          "type": "image",
+          "url": "https://images.unsplash.com/photo-1602751584552-8ba73aad10e1?auto=format&fit=crop&w=1000&q=80",
+          "caption": "Custom Engraved Name Plaque"
+        }
+      ]
+    }
+  ]
+}

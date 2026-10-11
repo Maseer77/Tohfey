@@ -1,0 +1,53 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Node dependencies
+node_modules/
+package-lock.json.bak
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# Environment variables & secrets (CRITICAL: Never commit API keys or database secrets)
+.env
+.env*.local
+!.env.example
+
+# Backup & scratch directories
+_saved_good_version/
+
+# User uploads (keep directory via .gitkeep)
+uploads/*
+!uploads/.gitkeep
+
+# Supabase local environment
+.supabase/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+data/orders.json
