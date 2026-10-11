@@ -8,6 +8,9 @@ import { getSupabase, isSupabaseConfigured } from './supabaseClient.js';
 const STORAGE_KEY_ORDERS = 'tohfey_orders';
 let inMemoryOrders = null;
 let isOrderRealtimeSubscribed = false;
+let activeRealtimeChannel = null;
+let autoSyncTimer = null;
+let isVisibilityListenerAttached = false;
 
 // --------------------------------------------------------------------------
 // Order Status Pipeline
@@ -38,25 +41,77 @@ function generateOrderId() {
 }
 
 // --------------------------------------------------------------------------
-// Realtime Listener for Orders
+// Realtime Listener for Orders (Supports Authenticated Re-subscription)
 // --------------------------------------------------------------------------
-function setupOrderRealtimeListener() {
+export function setupOrderRealtimeListener(force = false) {
   const supabase = getSupabase();
-  if (!supabase || isOrderRealtimeSubscribed) return;
+  if (!supabase) return;
+
+  if (isOrderRealtimeSubscribed && !force) return;
 
   try {
-    supabase
-      .channel('orders_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async () => {
+    if (activeRealtimeChannel) {
+      try {
+        supabase.removeChannel(activeRealtimeChannel);
+      } catch (_) {}
+      activeRealtimeChannel = null;
+    }
+
+    isOrderRealtimeSubscribed = false;
+
+    activeRealtimeChannel = supabase
+      .channel(`orders_live_stream_${Date.now()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, async (payload) => {
+        console.log('⚡ Realtime database order event:', payload.eventType);
         await fetchOrdersFromSupabase(true);
       })
-      .subscribe((status) => {
+      .subscribe((status, err) => {
         if (status === 'SUBSCRIBED') {
           isOrderRealtimeSubscribed = true;
+          console.log('✅ Supabase live orders realtime channel connected');
+        } else if (status === 'CHANNEL_ERROR') {
+          console.warn('Realtime channel error notice:', err || status);
+          isOrderRealtimeSubscribed = false;
         }
       });
   } catch (err) {
     console.warn('Orders realtime subscription note:', err.message);
+  }
+}
+
+// --------------------------------------------------------------------------
+// Background Auto-Sync Polling (Dual-Sync: Realtime + Polling Fallback)
+// --------------------------------------------------------------------------
+export function startOrdersAutoSync(intervalMs = 8000) {
+  stopOrdersAutoSync();
+
+  // Run periodic background poll so new orders are NEVER missed even if WebSockets sleep
+  autoSyncTimer = setInterval(async () => {
+    if (document.hidden) return; // Save resources when tab is backgrounded
+    await fetchOrdersFromSupabase(true);
+  }, intervalMs);
+
+  // Sync immediately when user refocuses the page or reconnects
+  if (!isVisibilityListenerAttached) {
+    isVisibilityListenerAttached = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        fetchOrdersFromSupabase(true);
+      }
+    });
+    window.addEventListener('focus', () => {
+      fetchOrdersFromSupabase(true);
+    });
+    window.addEventListener('online', () => {
+      fetchOrdersFromSupabase(true);
+    });
+  }
+}
+
+export function stopOrdersAutoSync() {
+  if (autoSyncTimer) {
+    clearInterval(autoSyncTimer);
+    autoSyncTimer = null;
   }
 }
 
@@ -76,14 +131,23 @@ async function fetchOrdersFromSupabase(silent = false) {
     if (error) throw error;
 
     if (data) {
+      const prevIds = new Set((inMemoryOrders || []).map(o => o.id));
+      const hasNewOrder = inMemoryOrders !== null && data.some(o => !prevIds.has(o.id));
+      const hasChanged = inMemoryOrders === null || JSON.stringify(inMemoryOrders) !== JSON.stringify(data);
+
       inMemoryOrders = data;
       try {
         localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(data));
       } catch (_) {}
+
+      if (hasChanged) {
+        window.dispatchEvent(new CustomEvent('tohfey_orders_updated', {
+          detail: { hasNewOrder, count: data.length }
+        }));
+      }
     }
 
     setupOrderRealtimeListener();
-    window.dispatchEvent(new CustomEvent('tohfey_orders_updated'));
     return inMemoryOrders;
   } catch (err) {
     if (!silent) console.warn('Supabase orders fetch error:', err.message);
@@ -112,9 +176,9 @@ export function getOrders() {
 // --------------------------------------------------------------------------
 // Sync orders from Supabase on startup
 // --------------------------------------------------------------------------
-export async function syncOrdersWithServer() {
+export async function syncOrdersWithServer(silent = false) {
   if (isSupabaseConfigured()) {
-    const orders = await fetchOrdersFromSupabase();
+    const orders = await fetchOrdersFromSupabase(silent);
     if (orders) return orders;
   }
 
@@ -128,7 +192,9 @@ export async function syncOrdersWithServer() {
         try {
           localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(data.orders));
         } catch (_) {}
-        window.dispatchEvent(new CustomEvent('tohfey_orders_updated'));
+        window.dispatchEvent(new CustomEvent('tohfey_orders_updated', {
+          detail: { hasNewOrder: false, count: inMemoryOrders.length }
+        }));
         return inMemoryOrders;
       }
     }
@@ -343,6 +409,3 @@ export function getOrderStats() {
 
   return stats;
 }
-
-// Initial sync
-syncOrdersWithServer();

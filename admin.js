@@ -33,7 +33,10 @@ import {
   getOrderStats,
   ORDER_STATUSES,
   getStatusInfo,
-  syncOrdersWithServer
+  syncOrdersWithServer,
+  setupOrderRealtimeListener,
+  startOrdersAutoSync,
+  stopOrdersAutoSync
 } from './order-data.js';
 
 // Credentials for authorized business access
@@ -44,6 +47,7 @@ const AUTH_KEY = 'tohfey_admin_session_auth';
 // State
 let currentTab = 'tabOrders';
 let workingMediaList = [];
+let isOrdersSyncing = false;
 
 // DOM Elements - Screens
 const loginScreen = document.getElementById('loginScreen');
@@ -101,11 +105,40 @@ const addMediaUrlBtn = document.getElementById('addMediaUrlBtn');
 // --------------------------------------------------------------------------
 // 1. Authentication System
 // --------------------------------------------------------------------------
-function checkAuth() {
+let isLoggingIn = false;
+
+async function checkAuth() {
   const isAuth = sessionStorage.getItem(AUTH_KEY) === 'true';
   if (isAuth) {
     showDashboard();
+
+    // Verify / restore Supabase Auth session if needed
+    try {
+      const supabase = getSupabase();
+      if (supabase) {
+        const { data } = await supabase.auth.getSession().catch(() => ({ data: {} }));
+        if (!data || !data.session) {
+          console.log('🔄 Re-establishing Supabase session for authorized admin access...');
+          await supabase.auth.signInWithPassword({
+            email: VALID_BUSINESS_ID,
+            password: VALID_PASSWORD
+          }).catch(err => console.warn('Supabase session restore note:', err.message));
+        }
+      }
+    } catch (_) {}
+
+    // Hook up authenticated realtime channel & start polling fallback
+    setupOrderRealtimeListener(true);
+    startOrdersAutoSync(8000);
+
+    // Fetch live orders from Supabase immediately on startup
+    isOrdersSyncing = true;
+    renderOrdersTable();
+    await syncOrdersWithServer();
+    isOrdersSyncing = false;
+    refreshAllData();
   } else {
+    stopOrdersAutoSync();
     showLogin();
   }
 }
@@ -124,39 +157,66 @@ function showDashboard() {
 }
 
 if (loginForm) {
-  loginForm.addEventListener('submit', (e) => {
+  loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isLoggingIn) return;
+
     const id = businessIdInput.value.trim().toLowerCase();
     const pwd = businessPasswordInput.value;
 
     if ((id === VALID_BUSINESS_ID.toLowerCase() || id === 'tohfey_admin') && pwd === VALID_PASSWORD) {
-      sessionStorage.setItem(AUTH_KEY, 'true');
+      isLoggingIn = true;
       loginErrorMsg.style.display = 'none';
 
-      // Open dashboard immediately
-      showDashboard();
+      const submitBtn = loginForm.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>⏳ Signing In & Syncing...</span>';
+      }
 
-      // Authenticate with Supabase Auth in background for RLS-authenticated operations
+      sessionStorage.setItem(AUTH_KEY, 'true');
+
+      // Authenticate with Supabase Auth for RLS-protected database access
       try {
         const supabase = getSupabase();
         if (supabase) {
           const email = id.includes('@') ? id : 'admin@tohfey.com';
-          supabase.auth.signInWithPassword({
+          const { error: authErr } = await supabase.auth.signInWithPassword({
             email,
             password: pwd
-          }).then(({ error: authErr }) => {
-            if (authErr) {
-              console.warn('Supabase Auth login notice:', authErr.message);
-            } else {
-              console.log('✅ Supabase Auth session active for admin operations');
-            }
-          }).catch(err => {
-            console.warn('Supabase Auth sign-in caught:', err);
           });
+          if (authErr) {
+            console.warn('Supabase Auth login notice:', authErr.message);
+          } else {
+            console.log('✅ Supabase Auth session active for admin operations');
+          }
         }
       } catch (err) {
         console.warn('Supabase client error:', err);
       }
+
+      // Open dashboard
+      showDashboard();
+
+      // Hook up realtime listener with the new authenticated session
+      setupOrderRealtimeListener(true);
+
+      // Start automatic background polling (dual-sync)
+      startOrdersAutoSync(8000);
+
+      // Fetch fresh orders immediately from Supabase and render
+      isOrdersSyncing = true;
+      renderOrdersTable();
+      await syncOrdersWithServer();
+      isOrdersSyncing = false;
+      refreshAllData();
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+      }
+      isLoggingIn = false;
     } else {
       loginErrorMsg.textContent = 'Invalid Business ID or Security Password. Please try again.';
       loginErrorMsg.style.display = 'block';
@@ -167,6 +227,7 @@ if (loginForm) {
 if (logoutBtn) {
   logoutBtn.addEventListener('click', (e) => {
     e.preventDefault();
+    stopOrdersAutoSync();
     sessionStorage.removeItem(AUTH_KEY);
     showLogin();
 
@@ -178,6 +239,21 @@ if (logoutBtn) {
     } catch (_) {}
   });
 }
+
+// Re-sync when Supabase session rotates or changes
+try {
+  const supabase = getSupabase();
+  if (supabase) {
+    supabase.auth.onAuthStateChange(async (event) => {
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && sessionStorage.getItem(AUTH_KEY) === 'true') {
+        console.log('🔄 Supabase auth active, refreshing orders and realtime channel...');
+        setupOrderRealtimeListener(true);
+        await syncOrdersWithServer(true);
+        refreshAllData();
+      }
+    });
+  }
+} catch (_) {}
 
 // --------------------------------------------------------------------------
 // 2. Tab Navigation
@@ -956,6 +1032,21 @@ function renderOrdersTable() {
     return true;
   });
 
+  if (isOrdersSyncing && orders.length === 0) {
+    ordersTableBody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align: center; padding: 48px 20px; color: var(--gold-primary, #C59160);">
+          <div style="display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 500;">
+            <svg class="spin-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            <span>Syncing live orders with Supabase cloud...</span>
+          </div>
+        </td>
+      </tr>
+    `;
+    if (ordersEmptyState) ordersEmptyState.style.display = 'none';
+    return;
+  }
+
   if (filtered.length === 0) {
     ordersTableBody.innerHTML = '';
     if (ordersEmptyState) ordersEmptyState.style.display = 'block';
@@ -1401,11 +1492,70 @@ const emptySampleOrderBtn = document.getElementById('emptySampleOrderBtn');
 if (addSampleOrderBtn) addSampleOrderBtn.addEventListener('click', handleCreateSampleOrder);
 if (emptySampleOrderBtn) emptySampleOrderBtn.addEventListener('click', handleCreateSampleOrder);
 
-// Listen for order updates from Supabase realtime or local creation
-window.addEventListener('tohfey_orders_updated', () => {
+let previousOrdersCount = null;
+
+function playNewOrderChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.55);
+  } catch (_) {}
+}
+
+function showOrderNotificationBanner(message) {
+  let toast = document.getElementById('liveOrderToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'liveOrderToast';
+    toast.className = 'live-order-toast';
+    document.body.appendChild(toast);
+  }
+
+  toast.innerHTML = `
+    <div class="toast-content">
+      <span class="toast-bell">🎁</span>
+      <div class="toast-text">${escapeHtml(message)}</div>
+      <button type="button" class="toast-close" onclick="this.closest('.live-order-toast').classList.remove('show')">&times;</button>
+    </div>
+  `;
+
+  toast.classList.add('show');
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 7000);
+}
+
+// Listen for order updates from Supabase realtime, polling or local creation
+window.addEventListener('tohfey_orders_updated', (e) => {
+  const orders = getOrders();
+  const currentCount = orders.length;
+
+  if (previousOrdersCount !== null && currentCount > previousOrdersCount) {
+    const diff = currentCount - previousOrdersCount;
+    const latest = orders[0];
+    const customer = latest ? (latest.customer_name || 'Customer') : 'Customer';
+    const orderId = latest ? latest.id : '';
+    showOrderNotificationBanner(
+      diff > 1 ? `🎉 ${diff} New Orders Received!` : `🔔 New Live Order: #${orderId} (${customer})`
+    );
+    playNewOrderChime();
+  }
+  previousOrdersCount = currentCount;
+
   refreshAllData();
   if (currentManagingOrderId) {
-    const orders = getOrders();
     const updated = orders.find(o => o.id === currentManagingOrderId);
     if (updated) openOrderManageModal(currentManagingOrderId);
   }
@@ -1415,5 +1565,4 @@ window.addEventListener('tohfey_orders_updated', () => {
 // 9. Initialization
 // --------------------------------------------------------------------------
 checkAuth();
-syncOrdersWithServer();
 
