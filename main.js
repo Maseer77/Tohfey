@@ -11,7 +11,10 @@ import {
 import { createOrder } from './order-data.js';
 
 const TOTAL_FRAMES = 240;
-const FRAME_PATH = (index) => `/frames_30fps_2k_enhanced/frame_${String(index).padStart(6, '0')}.jpg`;
+// Use lightweight WebP frames for desktop (~8.7MB total for 240 frames vs 45MB JPG)
+const WEBP_FRAME_PATH = (index) => `/frames_webp/frame_${String(index).padStart(6, '0')}.webp`;
+const JPG_FRAME_PATH = (index) => `/frames_30fps_2k_enhanced/frame_${String(index).padStart(6, '0')}.jpg`;
+const FRAME_PATH = WEBP_FRAME_PATH;
 
 // State
 const images = [];
@@ -118,8 +121,24 @@ window.addEventListener('resize', resizeCanvas);
 // --------------------------------------------------------------------------
 function renderFrame(index) {
   if (isMobileView()) return;
-  const img = images[index];
-  if (!img || !img.complete || img.naturalWidth === 0) return;
+  let img = images[index];
+  if (!img || !img.complete || img.naturalWidth === 0) {
+    // If the requested frame isn't ready yet, display the nearest available loaded frame
+    img = null;
+    for (let offset = 1; offset < TOTAL_FRAMES; offset++) {
+      const before = index - offset;
+      const after = index + offset;
+      if (before >= 0 && images[before] && images[before].complete && images[before].naturalWidth > 0) {
+        img = images[before];
+        break;
+      }
+      if (after < TOTAL_FRAMES && images[after] && images[after].complete && images[after].naturalWidth > 0) {
+        img = images[after];
+        break;
+      }
+    }
+    if (!img) return;
+  }
 
   const cw = viewportWidth * dpr;
   const ch = viewportHeight * dpr;
@@ -140,14 +159,26 @@ function renderFrame(index) {
 // --------------------------------------------------------------------------
 // 3. Image Preloader Engine
 // --------------------------------------------------------------------------
+let preloaderDismissed = false;
+let framesFailedCount = 0;
+
+function dismissPreloader() {
+  if (preloaderDismissed) return;
+  preloaderDismissed = true;
+  setTimeout(() => {
+    if (preloader) preloader.classList.add('fade-out');
+  }, 250);
+}
+
 function preloadImages() {
   if (isMobileView()) {
-    // Instant lightweight load on mobile - avoids downloading 40MB+ of video frames
+    // Instant lightweight load on mobile - avoids downloading video frames
     if (preloader) {
       setTimeout(() => {
         preloader.classList.add('fade-out');
       }, 180);
     }
+    preloaderDismissed = true;
     return;
   }
 
@@ -155,10 +186,18 @@ function preloadImages() {
 
   let isInitialRenderDone = false;
 
+  // Safety net: dismiss preloader after 7s max so users never get trapped
+  setTimeout(() => {
+    if (!preloaderDismissed) {
+      console.warn(`Preloader timeout reached (${loadedCount}/${TOTAL_FRAMES} frames loaded). Dismissing preloader.`);
+      dismissPreloader();
+    }
+  }, 7000);
+
   for (let i = 1; i <= TOTAL_FRAMES; i++) {
     const img = new Image();
     const idx = i - 1;
-    img.src = FRAME_PATH(i);
+    let triedFallback = false;
 
     img.onload = () => {
       loadedCount++;
@@ -167,26 +206,41 @@ function preloadImages() {
       if (progressBar) progressBar.style.width = `${progressPercent}%`;
       if (progressText) progressText.textContent = `${Math.round(progressPercent)}%`;
 
-      // Render frame 0 as soon as it arrives
+      // Render frame 0 immediately when it arrives
       if (idx === 0 && !isInitialRenderDone) {
         resizeCanvas();
         renderFrame(0);
         isInitialRenderDone = true;
       }
 
-      // Hide preloader when all frames or core batch is ready
-      if (loadedCount === TOTAL_FRAMES) {
-        setTimeout(() => {
-          if (preloader) preloader.classList.add('fade-out');
-        }, 300);
+      // Hide preloader when all frames are accounted for
+      if (loadedCount >= TOTAL_FRAMES) {
+        dismissPreloader();
       }
     };
 
     img.onerror = () => {
-      console.warn(`Failed to load frame: ${FRAME_PATH(i)}`);
+      // If WebP failed, attempt fallback to JPG once
+      if (!triedFallback) {
+        triedFallback = true;
+        img.src = JPG_FRAME_PATH(i);
+        return;
+      }
+
+      console.warn(`Failed to load frame: ${i}`);
       loadedCount++;
+      framesFailedCount++;
+
+      const progressPercent = (loadedCount / TOTAL_FRAMES) * 100;
+      if (progressBar) progressBar.style.width = `${progressPercent}%`;
+      if (progressText) progressText.textContent = `${Math.round(progressPercent)}%`;
+
+      if (loadedCount >= TOTAL_FRAMES) {
+        dismissPreloader();
+      }
     };
 
+    img.src = WEBP_FRAME_PATH(i);
     images.push(img);
   }
 }

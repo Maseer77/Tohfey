@@ -183,8 +183,52 @@ function catalogApiPlugin() {
   };
 }
 
+function copyStaticAssetsPlugin() {
+  return {
+    name: 'copy-static-assets',
+    closeBundle() {
+      const distDir = resolve(__dirname, 'dist');
+      
+      const copyDir = (sourceName, destName) => {
+        const source = resolve(__dirname, sourceName);
+        const dest = resolve(distDir, destName || sourceName);
+        if (fs.existsSync(source)) {
+          if (!fs.existsSync(dest)) {
+            fs.mkdirSync(dest, { recursive: true });
+          }
+          const files = fs.readdirSync(source);
+          let count = 0;
+          for (const file of files) {
+            const srcPath = resolve(source, file);
+            const destPath = resolve(dest, file);
+            if (fs.statSync(srcPath).isFile() && !fs.existsSync(destPath)) {
+              fs.copyFileSync(srcPath, destPath);
+              count++;
+            }
+          }
+          if (count > 0) {
+            console.log(`Copied ${count} files to dist/${destName || sourceName}/`);
+          }
+        }
+      };
+
+      // Copy scroll animation frames (both WebP optimized and JPG enhanced)
+      copyDir('frames_30fps_2k_enhanced');
+      copyDir('frames_webp');
+
+      // Copy hero-mobile-bg.jpg (referenced in CSS via url())
+      const heroBg = resolve(__dirname, 'hero-mobile-bg.jpg');
+      const heroBgDest = resolve(distDir, 'hero-mobile-bg.jpg');
+      if (fs.existsSync(heroBg) && !fs.existsSync(heroBgDest)) {
+        fs.copyFileSync(heroBg, heroBgDest);
+        console.log('Copied hero-mobile-bg.jpg to dist/');
+      }
+    }
+  };
+}
+
 export default defineConfig({
-  plugins: [catalogApiPlugin()],
+  plugins: [catalogApiPlugin(), copyStaticAssetsPlugin()],
   server: {
     port: 5173,
     host: true,
