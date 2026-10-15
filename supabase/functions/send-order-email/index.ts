@@ -8,6 +8,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")!;
 const FROM_EMAIL = Deno.env.get("FROM_EMAIL") || "Tohfey <orders@tohfey.com>";
 const BUSINESS_EMAIL = Deno.env.get("BUSINESS_EMAIL") || "";
+const SITE_URL = (Deno.env.get("SITE_URL") || "https://tohfey.com").replace(/\/+$/, "");
 const WHATSAPP_NUMBER = "919892238706";
 
 interface OrderRecord {
@@ -32,7 +33,7 @@ interface OrderRecord {
 // --------------------------------------------------------------------------
 // Beautiful branded HTML email template
 // --------------------------------------------------------------------------
-function buildCustomerEmail(order: OrderRecord): string {
+function buildCustomerEmail(order: OrderRecord, siteUrl: string = SITE_URL): string {
   const orderDate = new Date(order.created_at).toLocaleDateString("en-IN", {
     weekday: "long",
     year: "numeric",
@@ -53,6 +54,8 @@ function buildCustomerEmail(order: OrderRecord): string {
         day: "numeric",
       })
     : "To be confirmed";
+
+  const trackingUrl = `${siteUrl}/track.html?id=${encodeURIComponent(order.id)}`;
 
   return `
 <!DOCTYPE html>
@@ -87,12 +90,34 @@ function buildCustomerEmail(order: OrderRecord): string {
 
           <!-- Order ID Card -->
           <tr>
-            <td style="padding:16px 32px;">
+            <td style="padding:16px 32px 8px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:12px;overflow:hidden;">
                 <tr>
                   <td style="padding:20px 24px;text-align:center;">
                     <p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;color:rgba(228,168,83,0.7);text-transform:uppercase;">Your Tohfey Order ID</p>
                     <p style="margin:0;font-size:24px;font-weight:700;color:#E4A853;letter-spacing:2px;">${order.id}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Live Order Tracking CTA -->
+          <tr>
+            <td style="padding:8px 32px 16px;text-align:center;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="center">
+                    <a href="${trackingUrl}" target="_blank" style="display:inline-block;width:100%;box-sizing:border-box;padding:16px 24px;background:linear-gradient(135deg,#E4A853 0%,#C59160 100%);color:#1a1a2e;text-decoration:none;border-radius:12px;font-size:15px;font-weight:700;letter-spacing:0.5px;box-shadow:0 4px 16px rgba(197,145,96,0.35);text-align:center;">
+                      🔍 Track Your Order Live
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding-top:8px;">
+                    <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.4;">
+                      Click to check real-time status as our team crafts, packs, and delivers your gift.
+                    </p>
                   </td>
                 </tr>
               </table>
@@ -195,7 +220,8 @@ function buildCustomerEmail(order: OrderRecord): string {
                 <tr>
                   <td style="padding:20px;">
                     <p style="margin:0 0 8px;font-size:14px;font-weight:600;color:#166534;">✅ What happens next?</p>
-                    <p style="margin:0;font-size:13px;color:#15803d;line-height:1.6;">Our team will contact you shortly to confirm your order details, discuss any customization preferences, and arrange delivery scheduling.</p>
+                    <p style="margin:0 0 10px;font-size:13px;color:#15803d;line-height:1.6;">Our team will contact you shortly to confirm your order details, discuss any customization preferences, and arrange delivery scheduling.</p>
+                    <p style="margin:0;font-size:12px;color:#166534;line-height:1.5;">You can check your order status anytime with Order ID <strong>${order.id}</strong> on our <a href="${trackingUrl}" style="color:#166534;font-weight:700;text-decoration:underline;">Live Order Tracker</a>.</p>
                   </td>
                 </tr>
               </table>
@@ -217,7 +243,11 @@ function buildCustomerEmail(order: OrderRecord): string {
           <tr>
             <td style="padding:24px 32px;background:#faf8f5;border-top:1px solid #e5e1db;text-align:center;">
               <p style="margin:0 0 4px;font-size:18px;letter-spacing:4px;color:#a0916e;font-weight:600;">TOHFEY</p>
-              <p style="margin:0 0 12px;font-size:12px;color:#9ca3af;">Personalized Gifts • Curated with Love</p>
+              <p style="margin:0 0 10px;font-size:12px;color:#9ca3af;">Personalized Gifts • Curated with Love</p>
+              <p style="margin:0 0 12px;font-size:12px;">
+                <a href="${trackingUrl}" style="color:#C59160;text-decoration:none;font-weight:600;margin:0 8px;">Track This Order</a> • 
+                <a href="${siteUrl}" style="color:#6b7280;text-decoration:none;margin:0 8px;">Visit Website</a>
+              </p>
               <p style="margin:0;font-size:11px;color:#c4b99a;">© ${new Date().getFullYear()} Tohfey Inc. All rights reserved.</p>
             </td>
           </tr>

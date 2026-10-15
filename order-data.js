@@ -207,11 +207,10 @@ export async function syncOrdersWithServer(silent = false) {
 // Create a new order
 // --------------------------------------------------------------------------
 export async function createOrder(orderData) {
-  const id = generateOrderId();
   const now = new Date().toISOString();
 
-  const order = {
-    id,
+  // Build the payload for the server-side create_order RPC
+  const payload = {
     customer_name: orderData.customer_name || '',
     customer_phone: orderData.customer_phone || '',
     customer_email: orderData.customer_email || '',
@@ -221,11 +220,88 @@ export async function createOrder(orderData) {
     special_instructions: orderData.special_instructions || '',
     payment_method: orderData.payment_method || 'cod',
     product_id: orderData.product_id || null,
+    product_category: orderData.product_category || '',
+    quantity: parseInt(orderData.quantity) || 1
+  };
+
+  // Try server-side RPC first (secure: server validates price, generates ID)
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.rpc('create_order', { payload });
+      if (error) {
+        console.error('Supabase create_order RPC error:', error);
+        throw new Error(error.message || 'Failed to place order. Please try again.');
+      }
+
+      // Server returns confirmed order details — use the server's values
+      const serverOrder = {
+        id: data.id,
+        customer_name: payload.customer_name,
+        customer_phone: payload.customer_phone,
+        customer_email: payload.customer_email,
+        delivery_address: payload.delivery_address,
+        delivery_city: data.delivery_city || payload.delivery_city,
+        delivery_date: data.delivery_date || payload.delivery_date,
+        special_instructions: payload.special_instructions,
+        payment_method: data.payment_method || payload.payment_method,
+        product_id: payload.product_id,
+        product_name: data.product_name || orderData.product_name || 'Custom Tohfa',
+        product_price: parseFloat(data.product_price) || 0,
+        product_category: data.product_category || payload.product_category,
+        quantity: parseInt(data.quantity) || 1,
+        total_amount: parseFloat(data.total_amount) || 0,
+        status: data.status || 'pending',
+        admin_notes: '',
+        status_history: JSON.stringify([
+          { status: 'pending', timestamp: data.created_at || now, note: 'Order placed by customer' }
+        ]),
+        created_at: data.created_at || now,
+        updated_at: data.created_at || now
+      };
+
+      // Save server-confirmed order to local memory & localStorage
+      const orders = getOrders();
+      orders.unshift(serverOrder);
+      inMemoryOrders = orders;
+      try {
+        localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(orders));
+      } catch (_) {}
+
+      // Persist to local dev server
+      fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orders })
+      }).catch(() => {});
+
+      window.dispatchEvent(new CustomEvent('tohfey_orders_updated'));
+      return serverOrder;
+    } catch (err) {
+      // If RPC fails, surface the error to the user instead of silently falling back
+      console.error('Supabase createOrder RPC failed:', err);
+      throw err;
+    }
+  }
+
+  // Fallback: Supabase not available — create locally only (dev/offline mode)
+  const fallbackId = generateOrderId();
+  const fallbackOrder = {
+    id: fallbackId,
+    customer_name: payload.customer_name,
+    customer_phone: payload.customer_phone,
+    customer_email: payload.customer_email,
+    delivery_address: payload.delivery_address,
+    delivery_city: payload.delivery_city,
+    delivery_date: payload.delivery_date,
+    special_instructions: payload.special_instructions,
+    payment_method: payload.payment_method,
+    product_id: payload.product_id,
     product_name: orderData.product_name || 'Custom Tohfa',
     product_price: parseFloat(orderData.product_price) || 0,
-    product_category: orderData.product_category || '',
-    quantity: parseInt(orderData.quantity) || 1,
-    total_amount: (parseFloat(orderData.product_price) || 0) * (parseInt(orderData.quantity) || 1),
+    product_category: payload.product_category,
+    quantity: parseInt(payload.quantity) || 1,
+    total_amount: (parseFloat(orderData.product_price) || 0) * (parseInt(payload.quantity) || 1),
     status: 'pending',
     admin_notes: '',
     status_history: JSON.stringify([
@@ -235,28 +311,13 @@ export async function createOrder(orderData) {
     updated_at: now
   };
 
-  // Save to memory & localStorage
   const orders = getOrders();
-  orders.unshift(order);
+  orders.unshift(fallbackOrder);
   inMemoryOrders = orders;
   try {
     localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(orders));
   } catch (_) {}
 
-  // Push to Supabase
-  const supabase = getSupabase();
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('orders').insert(order);
-      if (error) {
-        console.error('Supabase order insert error:', error);
-      }
-    } catch (err) {
-      console.error('Supabase createOrder failed:', err);
-    }
-  }
-
-  // Persist to local dev server
   fetch('/api/orders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -264,7 +325,7 @@ export async function createOrder(orderData) {
   }).catch(() => {});
 
   window.dispatchEvent(new CustomEvent('tohfey_orders_updated'));
-  return order;
+  return fallbackOrder;
 }
 
 // --------------------------------------------------------------------------
@@ -383,6 +444,144 @@ export function getOrderById(orderId) {
 }
 
 // --------------------------------------------------------------------------
+// Track Order (Used by customer tracking portal & email links)
+// --------------------------------------------------------------------------
+export async function trackOrder(orderId) {
+  if (!orderId) return null;
+  const cleanId = String(orderId).trim().toUpperCase();
+
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      // 1. Try secure RPC function (safe for anonymous users even with strict RLS)
+      const { data: rpcData, error: rpcError } = await supabase.rpc('track_order', {
+        p_order_id: cleanId
+      });
+
+      if (!rpcError && rpcData) {
+        if (typeof rpcData.status_history === 'string') {
+          try { rpcData.status_history = JSON.parse(rpcData.status_history); } catch (_) { rpcData.status_history = []; }
+        }
+        return rpcData;
+      }
+
+      // 2. Fallback: Direct query on orders table
+      const { data: directData, error: directError } = await supabase
+        .from('orders')
+        .select('*')
+        .ilike('id', cleanId)
+        .maybeSingle();
+
+      if (!directError && directData) {
+        if (typeof directData.status_history === 'string') {
+          try { directData.status_history = JSON.parse(directData.status_history); } catch (_) { directData.status_history = []; }
+        }
+        return directData;
+      }
+    } catch (err) {
+      console.warn('Supabase trackOrder note:', err.message);
+    }
+  }
+
+  // 3. Fallback: check in-memory / local storage
+  const localOrders = getOrders();
+  const localFound = localOrders.find(o => o.id && o.id.toUpperCase() === cleanId);
+  if (localFound) {
+    const copy = { ...localFound };
+    if (typeof copy.status_history === 'string') {
+      try { copy.status_history = JSON.parse(copy.status_history); } catch (_) { copy.status_history = []; }
+    }
+    return copy;
+  }
+
+  // 4. Fallback: local dev server /api/orders
+  try {
+    const res = await fetch('/api/orders');
+    if (res.ok) {
+      const json = await res.json();
+      if (json && Array.isArray(json.orders)) {
+        const found = json.orders.find(o => o.id && o.id.toUpperCase() === cleanId);
+        if (found) {
+          const copy = { ...found };
+          if (typeof copy.status_history === 'string') {
+            try { copy.status_history = JSON.parse(copy.status_history); } catch (_) { copy.status_history = []; }
+          }
+          return copy;
+        }
+      }
+    }
+  } catch (_) {}
+
+  return null;
+}
+
+// --------------------------------------------------------------------------
+// Subscribe to realtime updates for a specific order
+// --------------------------------------------------------------------------
+export function subscribeToOrderUpdates(orderId, onUpdate) {
+  if (!orderId || typeof onUpdate !== 'function') return () => {};
+  const cleanId = String(orderId).trim().toUpperCase();
+
+  const supabase = getSupabase();
+  let realtimeChannel = null;
+
+  // Supabase Realtime Channel
+  if (supabase) {
+    try {
+      realtimeChannel = supabase
+        .channel(`track_order_${cleanId}_${Date.now()}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'orders',
+            filter: `id=eq.${cleanId}`
+          },
+          async (payload) => {
+            if (payload && payload.new) {
+              const updated = payload.new;
+              if (typeof updated.status_history === 'string') {
+                try { updated.status_history = JSON.parse(updated.status_history); } catch (_) { updated.status_history = []; }
+              }
+              onUpdate(updated);
+            }
+          }
+        )
+        .subscribe();
+    } catch (err) {
+      console.warn('Realtime track subscription error:', err);
+    }
+  }
+
+  // Local window event listener (dispatched by admin updateOrderStatus)
+  const localHandler = async () => {
+    const latest = await trackOrder(cleanId);
+    if (latest) onUpdate(latest);
+  };
+
+  const storageHandler = async (e) => {
+    if (e.key === STORAGE_KEY_ORDERS) {
+      const latest = await trackOrder(cleanId);
+      if (latest) onUpdate(latest);
+    }
+  };
+
+  window.addEventListener('tohfey_orders_updated', localHandler);
+  window.addEventListener('storage', storageHandler);
+
+  return () => {
+    window.removeEventListener('tohfey_orders_updated', localHandler);
+    window.removeEventListener('storage', storageHandler);
+    if (supabase && realtimeChannel) {
+      try {
+        supabase.removeChannel(realtimeChannel);
+      } catch (_) {}
+    }
+  };
+}
+
+// --------------------------------------------------------------------------
 // Order stats helpers
 // --------------------------------------------------------------------------
 export function getOrderStats() {
@@ -409,3 +608,4 @@ export function getOrderStats() {
 
   return stats;
 }
+

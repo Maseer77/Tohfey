@@ -280,3 +280,86 @@ CREATE POLICY "Delete Product Media" ON storage.objects
 ALTER PUBLICATION supabase_realtime ADD TABLE public.products;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.categories;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+
+-- 8. SECURE ORDER TRACKING RPC (For customer live tracking)
+CREATE OR REPLACE FUNCTION public.track_order(p_order_id text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_order public.orders%ROWTYPE;
+    v_clean_id text;
+BEGIN
+    IF p_order_id IS NULL OR btrim(p_order_id) = '' THEN
+        RETURN NULL;
+    END IF;
+
+    v_clean_id := upper(btrim(p_order_id));
+
+    SELECT * INTO v_order 
+    FROM public.orders 
+    WHERE upper(btrim(id)) = v_clean_id;
+
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'id',                   v_order.id,
+        'customer_name',        v_order.customer_name,
+        'delivery_city',        v_order.delivery_city,
+        'delivery_date',        v_order.delivery_date,
+        'product_name',         v_order.product_name,
+        'product_category',     v_order.product_category,
+        'quantity',             v_order.quantity,
+        'total_amount',         v_order.total_amount,
+        'payment_method',       v_order.payment_method,
+        'status',               v_order.status,
+        'status_history',       v_order.status_history,
+        'created_at',           v_order.created_at,
+        'updated_at',           v_order.updated_at
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.track_order(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.track_order(text) TO anon, authenticated;
+
+
+-- ==============================================================================
+-- 7. SITE SETTINGS TABLE (Cloud sync for belt configs & banners)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.site_settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT TIMEZONE('utc'::text, NOW())
+);
+
+ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public Read Site Settings" ON public.site_settings;
+CREATE POLICY "Public Read Site Settings" ON public.site_settings
+    FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Manage Site Settings" ON public.site_settings;
+CREATE POLICY "Manage Site Settings" ON public.site_settings
+    FOR ALL TO authenticated
+    USING (true)
+    WITH CHECK (true);
+
+INSERT INTO public.site_settings (key, value)
+VALUES (
+    'highlight_belt_config',
+    '{
+        "enabled": true,
+        "title": "Curated Highlights & Specials",
+        "subtitle": "Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations.",
+        "badge": "ARTISANAL SPOTLIGHT",
+        "speed": "normal"
+    }'::jsonb
+)
+ON CONFLICT (key) DO NOTHING;
+
+

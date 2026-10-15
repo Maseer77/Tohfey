@@ -34,8 +34,8 @@ export const DEFAULT_PRODUCTS = [
     category: 'Hampers',
     price: 3899,
     badge: 'Best Seller',
-    is_highlighted: true,
-    highlight_badge: "Curator's Choice",
+    is_highlighted: false,
+    highlight_badge: '',
     description: 'A lavish midnight velvet chest containing an 18K gold pendant, artisanal lavender soy candle, gold-trimmed thermal tumbler, hand-tied eternal botanicals, and bespoke embossed letter cards.',
     media: [
       {
@@ -103,8 +103,8 @@ export const DEFAULT_PRODUCTS = [
     category: 'Bouquets',
     price: 2699,
     badge: 'Handcrafted',
-    is_highlighted: true,
-    highlight_badge: 'Seasonal Special',
+    is_highlighted: false,
+    highlight_badge: '',
     description: 'Hand-bundled Colombian preserved crimson roses surrounded by golden baby’s breath and Italian ruscus. Maintains natural vibrancy for up to 3 years without watering.',
     media: [
       {
@@ -152,8 +152,8 @@ export const DEFAULT_PRODUCTS = [
     category: 'Nikahnama',
     price: 4899,
     badge: 'Signature',
-    is_highlighted: true,
-    highlight_badge: 'Artisanal Royal',
+    is_highlighted: false,
+    highlight_badge: '',
     description: 'Exquisite Islamic marriage certificate embossed on 350 GSM handmade archival deckle-edge cotton paper with genuine 24K gold foil calligraphy, enclosed inside an embroidered emerald green velvet folio.',
     media: [
       {
@@ -201,8 +201,8 @@ export const DEFAULT_PRODUCTS = [
     category: 'Keepsakes',
     price: 1950,
     badge: 'Most Gifted',
-    is_highlighted: true,
-    highlight_badge: 'Trending Kept',
+    is_highlighted: false,
+    highlight_badge: '',
     description: 'Supple vegan leather mini-album embossed with custom initials. Holds 24 custom-printed retro polaroids with handwritten captions and golden metallic corner protectors.',
     media: [
       {
@@ -223,8 +223,8 @@ export const DEFAULT_PRODUCTS = [
     category: 'Keepsakes',
     price: 2450,
     badge: 'Artisanal',
-    is_highlighted: true,
-    highlight_badge: 'Handcrafted',
+    is_highlighted: false,
+    highlight_badge: '',
     description: 'Hand-soldered brass keepsake box with faceted beveled glass panels, velvet interior cushion, and custom brass engraved plaque for wedding rings, vows, or milestone memories.',
     media: [
       {
@@ -247,6 +247,7 @@ export const DEFAULT_PRODUCTS = [
 
 let inMemoryProducts = null;
 let inMemoryCategories = null;
+let inMemoryHighlightConfig = null;
 let isRealtimeSubscribed = false;
 
 // Setup Supabase Realtime Listener (Updates storefront live when admin edits)
@@ -261,6 +262,9 @@ function setupRealtimeListener() {
         await fetchFromSupabase(true);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, async () => {
+        await fetchFromSupabase(true);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'site_settings' }, async () => {
         await fetchFromSupabase(true);
       })
       .subscribe((status) => {
@@ -279,9 +283,10 @@ async function fetchFromSupabase(silent = false) {
   if (!supabase) return null;
 
   try {
-    const [catRes, prodRes] = await Promise.all([
+    const [catRes, prodRes, settingsRes] = await Promise.all([
       supabase.from('categories').select('*').order('sort_order', { ascending: true }),
-      supabase.from('products').select('*').order('sort_order', { ascending: true })
+      supabase.from('products').select('*').order('sort_order', { ascending: true }),
+      supabase.from('site_settings').select('*').catch(() => ({ data: null }))
     ]);
 
     if (catRes.error) throw catRes.error;
@@ -301,9 +306,19 @@ async function fetchFromSupabase(silent = false) {
       } catch (_) {}
     }
 
+    if (settingsRes && settingsRes.data && settingsRes.data.length > 0) {
+      const beltSetting = settingsRes.data.find(s => s.key === 'highlight_belt_config');
+      if (beltSetting && beltSetting.value) {
+        inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...beltSetting.value };
+        try {
+          localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(inMemoryHighlightConfig));
+        } catch (_) {}
+      }
+    }
+
     setupRealtimeListener();
     window.dispatchEvent(new CustomEvent('tohfey_catalog_updated'));
-    return { products: inMemoryProducts, categories: inMemoryCategories };
+    return { products: inMemoryProducts, categories: inMemoryCategories, highlightConfig: inMemoryHighlightConfig };
   } catch (err) {
     if (!silent) console.warn('Supabase fetch error, falling back to cache:', err.message);
     return null;
@@ -333,7 +348,8 @@ export async function syncCatalogWithServer() {
           localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(data.products));
           localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(data.categories));
           if (data.highlightConfig) {
-            localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(data.highlightConfig));
+            inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...data.highlightConfig };
+            localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(inMemoryHighlightConfig));
           }
         } catch (_) {}
 
@@ -445,10 +461,12 @@ export async function saveProducts(products) {
 // --------------------------------------------------------------------------
 
 export function getHighlightBeltConfig() {
+  if (inMemoryHighlightConfig) return inMemoryHighlightConfig;
   try {
     const raw = localStorage.getItem(STORAGE_KEY_HIGHLIGHT_CONFIG);
     if (raw) {
-      return { ...DEFAULT_HIGHLIGHT_CONFIG, ...JSON.parse(raw) };
+      inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...JSON.parse(raw) };
+      return inMemoryHighlightConfig;
     }
   } catch (_) {}
   return DEFAULT_HIGHLIGHT_CONFIG;
@@ -457,12 +475,28 @@ export function getHighlightBeltConfig() {
 export async function saveHighlightBeltConfig(config) {
   const current = getHighlightBeltConfig();
   const merged = { ...current, ...config };
+  inMemoryHighlightConfig = merged;
 
   try {
     localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(merged));
   } catch (_) {}
 
-  // Sync to dev server disk
+  // 1. Persist directly to Supabase Cloud Database (site_settings table)
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('site_settings').upsert({
+        key: 'highlight_belt_config',
+        value: merged,
+        updated_at: new Date().toISOString()
+      });
+      if (error) console.warn('Supabase site_settings sync note:', error.message);
+    } catch (err) {
+      console.warn('Supabase saveHighlightBeltConfig failed:', err);
+    }
+  }
+
+  // 2. Sync to local dev server disk
   fetch('/api/highlight-config', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -475,12 +509,8 @@ export async function saveHighlightBeltConfig(config) {
 
 export function getHighlightedProducts() {
   const products = getProducts();
-  const highlighted = products.filter(p => p.is_highlighted === true);
-  if (highlighted.length > 0) return highlighted;
-  // Fallback: Products with custom badges or first 5 products
-  const badged = products.filter(p => p.badge && p.badge.trim().length > 0);
-  if (badged.length > 0) return badged;
-  return products.slice(0, 5);
+  // Return ONLY products explicitly featured by the merchant (no forced default fallback)
+  return products.filter(p => p.is_highlighted === true);
 }
 
 export async function toggleProductHighlight(productId, isHighlighted, highlightBadge = '') {
@@ -489,9 +519,19 @@ export async function toggleProductHighlight(productId, isHighlighted, highlight
   if (idx >= 0) {
     const currentStatus = !!products[idx].is_highlighted;
     products[idx].is_highlighted = typeof isHighlighted === 'boolean' ? isHighlighted : !currentStatus;
-    if (highlightBadge !== undefined && highlightBadge !== null) {
+    if (highlightBadge !== undefined && highlightBadge !== null && highlightBadge !== '') {
       products[idx].highlight_badge = highlightBadge;
     }
+    return await saveProducts(products);
+  }
+  return false;
+}
+
+export async function updateProductHighlightBadge(productId, highlightBadge) {
+  const products = [...getProducts()];
+  const idx = products.findIndex(p => p.id === productId);
+  if (idx >= 0) {
+    products[idx].highlight_badge = highlightBadge;
     return await saveProducts(products);
   }
   return false;

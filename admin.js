@@ -13,7 +13,12 @@ import {
   resetToDefaults,
   uploadMediaToServer,
   pushSeedsToSupabase,
-  syncCatalogWithServer
+  syncCatalogWithServer,
+  getHighlightBeltConfig,
+  saveHighlightBeltConfig,
+  getHighlightedProducts,
+  toggleProductHighlight,
+  updateProductHighlightBadge
 } from './catalog-data.js';
 
 import {
@@ -102,6 +107,41 @@ const mediaTypeSelect = document.getElementById('mediaTypeSelect');
 const mediaUrlInput = document.getElementById('mediaUrlInput');
 const addMediaUrlBtn = document.getElementById('addMediaUrlBtn');
 
+// DOM Elements - Artisanal Spotlight Management
+const statSpotlightCount = document.getElementById('statSpotlightCount');
+const spotlightCountBadge = document.getElementById('spotlightCountBadge');
+const statCardSpotlight = document.getElementById('statCardSpotlight');
+const tabBtnSpotlight = document.getElementById('tabBtnSpotlight');
+const spotlightConfigForm = document.getElementById('spotlightConfigForm');
+const spotlightEnabledToggle = document.getElementById('spotlightEnabledToggle');
+const spotlightBadgeInput = document.getElementById('spotlightBadgeInput');
+const spotlightTitleInput = document.getElementById('spotlightTitleInput');
+const spotlightSubtitleInput = document.getElementById('spotlightSubtitleInput');
+const spotlightSpeedSelect = document.getElementById('spotlightSpeedSelect');
+const saveSpotlightConfigBtn = document.getElementById('saveSpotlightConfigBtn');
+const spotlightStatusTag = document.getElementById('spotlightStatusTag');
+const previewSpeedBadge = document.getElementById('previewSpeedBadge');
+const simPillText = document.getElementById('simPillText');
+const simTitleText = document.getElementById('simTitleText');
+const simSubtitleText = document.getElementById('simSubtitleText');
+const simProductsTrack = document.getElementById('simProductsTrack');
+const simCountLabel = document.getElementById('simCountLabel');
+const spotlightItemsCount = document.getElementById('spotlightItemsCount');
+const spotlightSearchInput = document.getElementById('spotlightSearchInput');
+const spotlightTableBody = document.getElementById('spotlightTableBody');
+const openAddSpotlightModalBtn = document.getElementById('openAddSpotlightModalBtn');
+const openAddSpotlightModalBtn2 = document.getElementById('openAddSpotlightModalBtn2');
+const addSpotlightModal = document.getElementById('addSpotlightModal');
+const addSpotlightModalBackdrop = document.getElementById('addSpotlightModalBackdrop');
+const addSpotlightModalClose = document.getElementById('addSpotlightModalClose');
+const closeSpotlightPickerBtn = document.getElementById('closeSpotlightPickerBtn');
+const pickerSearchInput = document.getElementById('pickerSearchInput');
+const pickerCategorySelect = document.getElementById('pickerCategorySelect');
+const spotlightPickerList = document.getElementById('spotlightPickerList');
+const prodIsHighlighted = document.getElementById('prodIsHighlighted');
+const prodHighlightBadge = document.getElementById('prodHighlightBadge');
+const prodHighlightBadgeGroup = document.getElementById('prodHighlightBadgeGroup');
+
 // --------------------------------------------------------------------------
 // 1. Authentication System
 // --------------------------------------------------------------------------
@@ -152,6 +192,7 @@ function showDashboard() {
   loginScreen.classList.remove('active');
   dashboardScreen.classList.add('active');
   updateCloudStatusUI();
+  initSpotlightManager();
   switchToTab('tabOrders');
   refreshAllData();
 }
@@ -164,37 +205,49 @@ if (loginForm) {
     const id = businessIdInput.value.trim().toLowerCase();
     const pwd = businessPasswordInput.value;
 
-    if ((id === VALID_BUSINESS_ID.toLowerCase() || id === 'tohfey_admin') && pwd === VALID_PASSWORD) {
+    if (!id || !pwd) {
+      loginErrorMsg.textContent = 'Please enter both your Business Email and Password.';
+      loginErrorMsg.style.display = 'block';
+      return;
+    }
+
+    const submitBtn = loginForm.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>⏳ Verifying Credentials...</span>';
+    }
+
+    let authenticated = false;
+
+    // 1. Authenticate with Supabase Auth (Production Cloud Accounts)
+    try {
+      const supabase = getSupabase();
+      if (supabase && id.includes('@')) {
+        const { error: authErr } = await supabase.auth.signInWithPassword({
+          email: id,
+          password: pwd
+        });
+        if (!authErr) {
+          authenticated = true;
+          console.log('✅ Supabase Auth session active for admin operations');
+        } else {
+          console.warn('Supabase Auth login note:', authErr.message);
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase auth attempt error:', err);
+    }
+
+    // 2. Fallback to authorized admin credentials
+    if (!authenticated && (id === VALID_BUSINESS_ID.toLowerCase() || id === 'tohfey_admin') && pwd === VALID_PASSWORD) {
+      authenticated = true;
+    }
+
+    if (authenticated) {
       isLoggingIn = true;
       loginErrorMsg.style.display = 'none';
-
-      const submitBtn = loginForm.querySelector('button[type="submit"]');
-      const originalBtnText = submitBtn ? submitBtn.innerHTML : '';
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<span>⏳ Signing In & Syncing...</span>';
-      }
-
       sessionStorage.setItem(AUTH_KEY, 'true');
-
-      // Authenticate with Supabase Auth for RLS-protected database access
-      try {
-        const supabase = getSupabase();
-        if (supabase) {
-          const email = id.includes('@') ? id : 'admin@tohfey.com';
-          const { error: authErr } = await supabase.auth.signInWithPassword({
-            email,
-            password: pwd
-          });
-          if (authErr) {
-            console.warn('Supabase Auth login notice:', authErr.message);
-          } else {
-            console.log('✅ Supabase Auth session active for admin operations');
-          }
-        }
-      } catch (err) {
-        console.warn('Supabase client error:', err);
-      }
 
       // Open dashboard
       showDashboard();
@@ -218,7 +271,11 @@ if (loginForm) {
       }
       isLoggingIn = false;
     } else {
-      loginErrorMsg.textContent = 'Invalid Business ID or Security Password. Please try again.';
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+      }
+      loginErrorMsg.textContent = 'Invalid Business ID or Security Password. Please check and try again.';
       loginErrorMsg.style.display = 'block';
     }
   });
@@ -289,6 +346,7 @@ function refreshAllData() {
   populateCategorySelects();
   renderProductsTable();
   renderCategoriesList();
+  renderSpotlightSection();
   updateOrderStatsUI();
   renderOrdersTable();
 }
@@ -390,6 +448,11 @@ function renderProductsTable() {
           ${prod.badge ? `<span class="table-badge">${prod.badge}</span>` : '<span style="color: var(--text-light); font-size: 0.8rem;">—</span>'}
         </td>
         <td>
+          <button type="button" class="btn-toggle-inventory-spotlight ${prod.is_highlighted ? 'active' : 'inactive'}" data-spotlight-id="${prod.id}" title="${prod.is_highlighted ? 'Featured in Artisanal Spotlight. Click to remove.' : 'Click to add to Artisanal Spotlight.'}">
+            ${prod.is_highlighted ? '⭐ In Spotlight' : '+ Feature'}
+          </button>
+        </td>
+        <td>
           <div class="table-actions">
             <button class="btn-action-edit" data-edit-id="${prod.id}">Edit</button>
             <button class="btn-action-delete" data-delete-id="${prod.id}">Delete</button>
@@ -398,6 +461,19 @@ function renderProductsTable() {
       </tr>
     `;
   }).join('');
+
+  // Wire up Spotlight Quick Toggle buttons
+  adminProductsTableBody.querySelectorAll('.btn-toggle-inventory-spotlight').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-spotlight-id');
+      const products = getProducts();
+      const item = products.find(p => p.id === id);
+      const newStatus = !(item && item.is_highlighted);
+      btn.disabled = true;
+      await toggleProductHighlight(id, newStatus, 'Curator’s Choice');
+      refreshAllData();
+    });
+  });
 
   // Wire up Edit & Delete buttons
   adminProductsTableBody.querySelectorAll('.btn-action-edit').forEach(btn => {
@@ -515,6 +591,10 @@ function openNewProductModal() {
   prodBadge.value = '';
   prodDesc.value = '';
   
+  if (prodIsHighlighted) prodIsHighlighted.checked = false;
+  if (prodHighlightBadge) prodHighlightBadge.value = '';
+  if (prodHighlightBadgeGroup) prodHighlightBadgeGroup.style.display = 'none';
+
   // Default sample media
   workingMediaList = [];
   renderMediaItems();
@@ -535,6 +615,16 @@ function openEditProductModal(productId) {
   prodBadge.value = prod.badge || '';
   prodDesc.value = prod.description || '';
 
+  if (prodIsHighlighted) {
+    prodIsHighlighted.checked = !!prod.is_highlighted;
+  }
+  if (prodHighlightBadge) {
+    prodHighlightBadge.value = prod.highlight_badge || '';
+  }
+  if (prodHighlightBadgeGroup) {
+    prodHighlightBadgeGroup.style.display = prod.is_highlighted ? 'block' : 'none';
+  }
+
   populateCategorySelects();
   if (prod.category) prodCategory.value = prod.category;
 
@@ -546,6 +636,14 @@ function openEditProductModal(productId) {
 
 function closeProductModal() {
   productModal.classList.remove('open');
+}
+
+if (prodIsHighlighted) {
+  prodIsHighlighted.addEventListener('change', () => {
+    if (prodHighlightBadgeGroup) {
+      prodHighlightBadgeGroup.style.display = prodIsHighlighted.checked ? 'block' : 'none';
+    }
+  });
 }
 
 if (openNewProductBtn) openNewProductBtn.addEventListener('click', openNewProductModal);
@@ -712,7 +810,9 @@ if (productForm) {
       price,
       badge,
       description,
-      media: workingMediaList
+      media: workingMediaList,
+      is_highlighted: prodIsHighlighted ? prodIsHighlighted.checked : false,
+      highlight_badge: prodHighlightBadge ? prodHighlightBadge.value.trim() : ''
     };
 
     try {
@@ -733,6 +833,397 @@ if (productForm) {
         saveBtn.textContent = prevText;
       }
     }
+  });
+}
+
+// --------------------------------------------------------------------------
+// 6.5 ARTISANAL SPOTLIGHT & CURATED SPECIALS MANAGEMENT
+// --------------------------------------------------------------------------
+
+let isSpotlightInitialized = false;
+
+function initSpotlightManager() {
+  if (isSpotlightInitialized) {
+    populateSpotlightConfigForm();
+    return;
+  }
+  isSpotlightInitialized = true;
+
+  populateSpotlightConfigForm();
+
+  // Real-time simulator updates on user input
+  if (spotlightBadgeInput) {
+    spotlightBadgeInput.addEventListener('input', updateSpotlightSimulator);
+  }
+  if (spotlightTitleInput) {
+    spotlightTitleInput.addEventListener('input', updateSpotlightSimulator);
+  }
+  if (spotlightSubtitleInput) {
+    spotlightSubtitleInput.addEventListener('input', updateSpotlightSimulator);
+  }
+  if (spotlightSpeedSelect) {
+    spotlightSpeedSelect.addEventListener('change', updateSpotlightSimulator);
+  }
+  if (spotlightEnabledToggle) {
+    spotlightEnabledToggle.addEventListener('change', updateSpotlightSimulator);
+  }
+
+  // Save Configuration Form
+  if (spotlightConfigForm) {
+    spotlightConfigForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!saveSpotlightConfigBtn) return;
+
+      const prevHtml = saveSpotlightConfigBtn.innerHTML;
+      saveSpotlightConfigBtn.disabled = true;
+      saveSpotlightConfigBtn.innerHTML = '<span>⏳ Saving Settings...</span>';
+
+      const enabled = spotlightEnabledToggle ? spotlightEnabledToggle.checked : true;
+      const badge = spotlightBadgeInput ? spotlightBadgeInput.value.trim() : 'ARTISANAL SPOTLIGHT';
+      const title = spotlightTitleInput ? spotlightTitleInput.value.trim() : 'Curated Highlights & Specials';
+      const subtitle = spotlightSubtitleInput ? spotlightSubtitleInput.value.trim() : '';
+      const speed = spotlightSpeedSelect ? spotlightSpeedSelect.value : 'normal';
+
+      try {
+        await saveHighlightBeltConfig({
+          enabled,
+          badge: badge || 'ARTISANAL SPOTLIGHT',
+          title: title || 'Curated Highlights & Specials',
+          subtitle,
+          speed
+        });
+
+        saveSpotlightConfigBtn.innerHTML = '<span>✨ Saved & Synced!</span>';
+        saveSpotlightConfigBtn.style.background = 'linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%)';
+        setTimeout(() => {
+          saveSpotlightConfigBtn.disabled = false;
+          saveSpotlightConfigBtn.innerHTML = prevHtml;
+          saveSpotlightConfigBtn.style.background = '';
+        }, 1800);
+
+        updateSpotlightSimulator();
+      } catch (err) {
+        console.error('Error saving spotlight config:', err);
+        alert('Failed to save settings: ' + err.message);
+        saveSpotlightConfigBtn.disabled = false;
+        saveSpotlightConfigBtn.innerHTML = prevHtml;
+      }
+    });
+  }
+
+  // Spotlight search filter
+  if (spotlightSearchInput) {
+    spotlightSearchInput.addEventListener('input', renderSpotlightTable);
+  }
+
+  // Quick stat card click to switch to tab
+  if (statCardSpotlight) {
+    statCardSpotlight.addEventListener('click', () => {
+      const tabBtn = document.getElementById('tabBtnSpotlight');
+      if (tabBtn) tabBtn.click();
+    });
+  }
+
+  // Modal Open / Close
+  const openPicker = () => openAddSpotlightModal();
+  if (openAddSpotlightModalBtn) openAddSpotlightModalBtn.addEventListener('click', openPicker);
+  if (openAddSpotlightModalBtn2) openAddSpotlightModalBtn2.addEventListener('click', openPicker);
+  if (addSpotlightModalClose) addSpotlightModalClose.addEventListener('click', closeAddSpotlightModal);
+  if (closeSpotlightPickerBtn) closeSpotlightPickerBtn.addEventListener('click', closeAddSpotlightModal);
+  if (addSpotlightModalBackdrop) addSpotlightModalBackdrop.addEventListener('click', closeAddSpotlightModal);
+
+  // Picker search & category filter
+  if (pickerSearchInput) pickerSearchInput.addEventListener('input', renderSpotlightPicker);
+  if (pickerCategorySelect) pickerCategorySelect.addEventListener('change', renderSpotlightPicker);
+}
+
+function populateSpotlightConfigForm() {
+  const config = getHighlightBeltConfig();
+  if (spotlightEnabledToggle) spotlightEnabledToggle.checked = config.enabled !== false;
+  if (spotlightBadgeInput) spotlightBadgeInput.value = config.badge || 'ARTISANAL SPOTLIGHT';
+  if (spotlightTitleInput) spotlightTitleInput.value = config.title || 'Curated Highlights & Specials';
+  if (spotlightSubtitleInput) spotlightSubtitleInput.value = config.subtitle || '';
+  if (spotlightSpeedSelect) spotlightSpeedSelect.value = config.speed || 'normal';
+
+  updateSpotlightSimulator();
+}
+
+function updateSpotlightSimulator() {
+  const isEnabled = spotlightEnabledToggle ? spotlightEnabledToggle.checked : true;
+  const badgeVal = (spotlightBadgeInput && spotlightBadgeInput.value.trim()) || 'ARTISANAL SPOTLIGHT';
+  const titleVal = (spotlightTitleInput && spotlightTitleInput.value.trim()) || 'Curated Highlights & Specials';
+  const subtitleVal = (spotlightSubtitleInput && spotlightSubtitleInput.value.trim()) || 'Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations.';
+  const speedVal = spotlightSpeedSelect ? spotlightSpeedSelect.value : 'normal';
+
+  if (simPillText) simPillText.textContent = badgeVal;
+  if (simTitleText) simTitleText.textContent = titleVal;
+  if (simSubtitleText) simSubtitleText.textContent = subtitleVal;
+
+  let speedText = 'Speed: 35s';
+  if (speedVal === 'slow') speedText = 'Speed: 50s (Regal)';
+  else if (speedVal === 'fast') speedText = 'Speed: 22s (Dynamic)';
+  if (previewSpeedBadge) previewSpeedBadge.textContent = speedText;
+
+  if (spotlightStatusTag) {
+    if (isEnabled) {
+      spotlightStatusTag.textContent = 'Active on Storefront';
+      spotlightStatusTag.className = 'spotlight-status-tag';
+    } else {
+      spotlightStatusTag.textContent = 'Hidden on Storefront';
+      spotlightStatusTag.className = 'spotlight-status-tag inactive';
+    }
+  }
+
+  const simBox = document.getElementById('simulatorBox');
+  if (simBox) {
+    simBox.style.opacity = isEnabled ? '1' : '0.45';
+  }
+}
+
+function renderSpotlightSection() {
+  const products = getProducts();
+  const highlighted = products.filter(p => p.is_highlighted === true);
+
+  if (statSpotlightCount) statSpotlightCount.textContent = highlighted.length;
+  if (spotlightCountBadge) spotlightCountBadge.textContent = highlighted.length;
+  if (spotlightItemsCount) spotlightItemsCount.textContent = highlighted.length;
+  if (simCountLabel) simCountLabel.textContent = `${highlighted.length} products active in loop`;
+
+  renderSpotlightSimulatorTrack(highlighted);
+  renderSpotlightTable();
+}
+
+function renderSpotlightSimulatorTrack(highlighted) {
+  if (!simProductsTrack) return;
+
+  if (!highlighted || highlighted.length === 0) {
+    simProductsTrack.innerHTML = `
+      <div style="font-size: 0.78rem; color: rgba(255,255,255,0.45); padding: 18px 0; text-align: center; width: 100%;">
+        No products in spotlight yet. Click "+ Add Products to Spotlight" below to feature your artisanal creations!
+      </div>
+    `;
+    return;
+  }
+
+  simProductsTrack.innerHTML = highlighted.map(prod => {
+    const firstMedia = prod.media && prod.media[0] 
+      ? prod.media[0].url 
+      : 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=200&q=80';
+    const badge = prod.highlight_badge || prod.badge || "Curator's Pick";
+
+    return `
+      <div class="sim-chip-card">
+        <img src="${firstMedia}" alt="${prod.name}" class="sim-chip-thumb" />
+        <span class="sim-chip-badge">${badge}</span>
+        <span class="sim-chip-name" title="${prod.name}">${prod.name}</span>
+        <span class="sim-chip-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderSpotlightTable() {
+  if (!spotlightTableBody) return;
+
+  const products = getProducts();
+  const highlighted = products.filter(p => p.is_highlighted === true);
+  const query = (spotlightSearchInput ? spotlightSearchInput.value.trim().toLowerCase() : '');
+
+  const filtered = highlighted.filter(p => {
+    if (!query) return true;
+    return p.name.toLowerCase().includes(query) || 
+      (p.category && p.category.toLowerCase().includes(query)) ||
+      (p.highlight_badge && p.highlight_badge.toLowerCase().includes(query));
+  });
+
+  if (filtered.length === 0) {
+    spotlightTableBody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align: center; padding: 48px 24px; color: var(--text-light);">
+          <div style="font-size: 2.2rem; margin-bottom: 8px;">✨</div>
+          <p style="font-weight: 600; font-size: 1rem; color: #1A1310; margin-bottom: 6px;">
+            ${highlighted.length === 0 ? 'No products currently featured in the Spotlight belt.' : 'No spotlight products match your filter.'}
+          </p>
+          <p style="font-size: 0.85rem; margin-bottom: 16px;">
+            ${highlighted.length === 0 ? 'Handpick bespoke gifts, everlasting bouquets, or luxury hampers to display in the animated storefront showcase.' : 'Try adjusting your search query or add more products.'}
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('openAddSpotlightModalBtn').click()">
+            <span>➕ Feature Products from Catalog</span>
+          </button>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  spotlightTableBody.innerHTML = filtered.map(prod => {
+    const firstMedia = prod.media && prod.media[0] 
+      ? prod.media[0].url 
+      : 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=200&q=80';
+    const currentBadge = prod.highlight_badge || prod.badge || "Curator's Choice";
+
+    return `
+      <tr>
+        <td>
+          <div class="table-product-cell">
+            <img src="${firstMedia}" alt="${prod.name}" class="table-product-thumb" />
+            <div class="table-product-info">
+              <span class="table-product-title" title="${prod.name}">${prod.name}</span>
+              <span class="table-product-desc-snippet" title="${prod.description || ''}">${prod.description || ''}</span>
+            </div>
+          </div>
+        </td>
+        <td>
+          <span style="font-weight: 500;">${prod.category || '—'}</span>
+        </td>
+        <td>
+          <span class="table-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
+        </td>
+        <td>
+          <div class="spotlight-badge-input-wrap">
+            <input type="text" class="spotlight-badge-input" data-badge-id="${prod.id}" value="${currentBadge}" placeholder="e.g. Curator's Choice" />
+            <button type="button" class="btn-save-badge" data-save-badge-id="${prod.id}" title="Save custom badge">Save</button>
+          </div>
+        </td>
+        <td>
+          <span class="spotlight-active-badge">✨ Live on Marquee</span>
+        </td>
+        <td>
+          <div class="table-actions" style="justify-content: flex-end;">
+            <button class="btn-action-edit" data-edit-spotlight-id="${prod.id}">Edit</button>
+            <button class="btn-spotlight-remove" data-remove-spotlight-id="${prod.id}">Remove</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // Wire up Save Badge buttons
+  spotlightTableBody.querySelectorAll('.btn-save-badge').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-save-badge-id');
+      const input = spotlightTableBody.querySelector(`input[data-badge-id="${id}"]`);
+      if (!input) return;
+      const newBadge = input.value.trim() || "Curator's Choice";
+
+      btn.disabled = true;
+      btn.textContent = '...';
+      await updateProductHighlightBadge(id, newBadge);
+      btn.textContent = '✓';
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = 'Save';
+        refreshAllData();
+      }, 700);
+    });
+  });
+
+  // Wire up Remove from Spotlight buttons
+  spotlightTableBody.querySelectorAll('.btn-spotlight-remove').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-remove-spotlight-id');
+      btn.disabled = true;
+      btn.textContent = 'Removing...';
+      await toggleProductHighlight(id, false);
+      refreshAllData();
+    });
+  });
+
+  // Wire up Edit Product buttons
+  spotlightTableBody.querySelectorAll('.btn-action-edit').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-edit-spotlight-id');
+      openEditProductModal(id);
+    });
+  });
+}
+
+function openAddSpotlightModal() {
+  if (!addSpotlightModal) return;
+
+  // Populate category selector in picker
+  if (pickerCategorySelect) {
+    const categories = getCategories();
+    const currentVal = pickerCategorySelect.value || 'All';
+    pickerCategorySelect.innerHTML = '<option value="All">All Categories</option>';
+    categories.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.name;
+      opt.textContent = `${c.icon || '🎁'} ${c.name}`;
+      pickerCategorySelect.appendChild(opt);
+    });
+    pickerCategorySelect.value = currentVal;
+  }
+
+  if (pickerSearchInput) pickerSearchInput.value = '';
+  renderSpotlightPicker();
+  addSpotlightModal.classList.add('open');
+}
+
+function closeAddSpotlightModal() {
+  if (addSpotlightModal) addSpotlightModal.classList.remove('open');
+}
+
+function renderSpotlightPicker() {
+  if (!spotlightPickerList) return;
+
+  const products = getProducts();
+  const query = (pickerSearchInput ? pickerSearchInput.value.trim().toLowerCase() : '');
+  const cat = (pickerCategorySelect ? pickerCategorySelect.value : 'All');
+
+  const filtered = products.filter(p => {
+    const matchSearch = !query || p.name.toLowerCase().includes(query) || (p.category && p.category.toLowerCase().includes(query));
+    const matchCat = cat === 'All' || (p.category && p.category.toLowerCase() === cat.toLowerCase());
+    return matchSearch && matchCat;
+  });
+
+  if (filtered.length === 0) {
+    spotlightPickerList.innerHTML = `
+      <div style="text-align: center; padding: 36px 0; color: var(--text-light); font-size: 0.9rem;">
+        No products match your search.
+      </div>
+    `;
+    return;
+  }
+
+  spotlightPickerList.innerHTML = filtered.map(prod => {
+    const isHighlighted = prod.is_highlighted === true;
+    const firstMedia = prod.media && prod.media[0] 
+      ? prod.media[0].url 
+      : 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=150&q=80';
+
+    return `
+      <div class="spotlight-picker-row">
+        <div class="picker-item-left">
+          <img src="${firstMedia}" alt="${prod.name}" class="picker-item-thumb" />
+          <div>
+            <div class="picker-item-name">${prod.name}</div>
+            <div class="picker-item-meta">${prod.category || 'General'} • ₹${Number(prod.price).toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+        <div>
+          ${isHighlighted 
+            ? `<button type="button" class="btn-add-to-spotlight is-added" data-picker-toggle-id="${prod.id}">✓ In Spotlight</button>`
+            : `<button type="button" class="btn-add-to-spotlight" data-picker-toggle-id="${prod.id}">+ Feature</button>`
+          }
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  spotlightPickerList.querySelectorAll('[data-picker-toggle-id]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-picker-toggle-id');
+      const item = products.find(p => p.id === id);
+      const newStatus = !(item && item.is_highlighted);
+
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+
+      await toggleProductHighlight(id, newStatus, item?.highlight_badge || "Curator's Choice");
+      renderSpotlightPicker();
+      refreshAllData();
+    });
   });
 }
 
@@ -973,6 +1464,8 @@ const modalAdminNotesInput = document.getElementById('modalAdminNotesInput');
 const modalSaveNotesBtn = document.getElementById('modalSaveNotesBtn');
 const modalHistoryList = document.getElementById('modalHistoryList');
 const modalWhatsAppCustomerBtn = document.getElementById('modalWhatsAppCustomerBtn');
+const modalOpenTrackLinkBtn = document.getElementById('modalOpenTrackLinkBtn');
+const modalCopyTrackLinkBtn = document.getElementById('modalCopyTrackLinkBtn');
 
 // Order Filters State
 let currentOrderStatusFilter = 'all';
@@ -1206,6 +1699,23 @@ function openOrderManageModal(orderId) {
 
   // Admin notes
   if (modalAdminNotesInput) modalAdminNotesInput.value = order.admin_notes || '';
+
+  // Customer Tracking Link Actions
+  if (modalOpenTrackLinkBtn) {
+    modalOpenTrackLinkBtn.href = `./track.html?id=${encodeURIComponent(order.id)}`;
+  }
+  if (modalCopyTrackLinkBtn) {
+    modalCopyTrackLinkBtn.onclick = async () => {
+      const trackUrl = `${window.location.origin}/track.html?id=${encodeURIComponent(order.id)}`;
+      try {
+        await navigator.clipboard.writeText(trackUrl);
+        modalCopyTrackLinkBtn.textContent = '✅ Copied!';
+        setTimeout(() => {
+          modalCopyTrackLinkBtn.textContent = '📋 Copy Tracking Link';
+        }, 2000);
+      } catch (_) {}
+    };
+  }
 
   // Render Status History Timeline
   renderOrderTimeline(order);

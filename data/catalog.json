@@ -32,9 +32,9 @@
   "highlightConfig": {
     "enabled": true,
     "title": "Curated Highlights & Specials",
-    "subtitle": "Handpicked signature keepsakes, limited floral creations, and bespoke gifts crafted to leave a lasting impression.",
+    "subtitle": "Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations.",
     "badge": "ARTISANAL SPOTLIGHT",
-    "speed": "normal"
+    "speed": "slow"
   },
   "products": [
     {
@@ -82,7 +82,9 @@
           "url": "https://images.unsplash.com/photo-1528740561666-dc2479dc08ab?auto=format&fit=crop&w=1000&q=80",
           "caption": "Gourmet Delights Inside"
         }
-      ]
+      ],
+      "is_highlighted": true,
+      "highlight_badge": "Curator's Choice"
     },
     {
       "id": "hamper-gentlemans-craft",
@@ -102,7 +104,9 @@
           "url": "https://images.unsplash.com/photo-1621607512022-6aecc4fed814?auto=format&fit=crop&w=1000&q=80",
           "caption": "Bespoke Leather Accessories"
         }
-      ]
+      ],
+      "is_highlighted": true,
+      "highlight_badge": "Curator's Choice"
     },
     {
       "id": "bouquet-crimson-velvet",
@@ -110,8 +114,8 @@
       "category": "Bouquets",
       "price": 2699,
       "badge": "Handcrafted",
-      "is_highlighted": true,
-      "highlight_badge": "Seasonal Special",
+      "is_highlighted": false,
+      "highlight_badge": "",
       "description": "Hand-bundled Colombian preserved crimson roses surrounded by golden baby’s breath and Italian ruscus. Maintains natural vibrancy for up to 3 years without watering.",
       "media": [
         {
@@ -157,8 +161,8 @@
       "category": "Nikahnama",
       "price": 4899,
       "badge": "Signature",
-      "is_highlighted": true,
-      "highlight_badge": "Artisanal Royal",
+      "is_highlighted": false,
+      "highlight_badge": "",
       "description": "Exquisite Islamic marriage certificate embossed on 350 GSM handmade archival deckle-edge cotton paper with genuine 24K gold foil calligraphy, enclosed inside an embroidered emerald green velvet folio.",
       "media": [
         {
@@ -204,8 +208,8 @@
       "category": "Keepsakes",
       "price": 1950,
       "badge": "Most Gifted",
-      "is_highlighted": true,
-      "highlight_badge": "Trending Kept",
+      "is_highlighted": false,
+      "highlight_badge": "",
       "description": "Supple vegan leather mini-album embossed with custom initials. Holds 24 custom-printed retro polaroids with handwritten captions and golden metallic corner protectors.",
       "media": [
         {
@@ -226,8 +230,8 @@
       "category": "Keepsakes",
       "price": 2450,
       "badge": "Artisanal",
-      "is_highlighted": true,
-      "highlight_badge": "Handcrafted",
+      "is_highlighted": false,
+      "highlight_badge": "",
       "description": "Hand-soldered brass keepsake box with faceted beveled glass panels, velvet interior cushion, and custom brass engraved plaque for wedding rings, vows, or milestone memories.",
       "media": [
         {

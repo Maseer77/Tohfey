@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Your Order &mdash; TOHFEY Luxury Gifting</title>
+  <meta name="description" content="Track your Tohfey order live. View real-time status updates as our artisans prepare, pack, and dispatch your curated luxury gift.">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    /* ==========================================================================
+       TOHFEY — Live Order Tracking Page Styling
+       ========================================================================== */
+    .track-page-body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 0%, #1e1b29 0%, #0d0e15 100%);
+      color: #F4EFEB;
+      font-family: var(--font-sans);
+    }
+
+    .track-header {
+      background: rgba(13, 14, 21, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(228, 168, 83, 0.2);
+      padding: 16px 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .track-header-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .track-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+
+    .track-brand-crest {
+      height: 38px;
+      width: auto;
+      filter: drop-shadow(0 2px 8px rgba(228, 168, 83, 0.3));
+    }
+
+    .track-brand-text {
+      height: 22px;
+      width: auto;
+      filter: brightness(0) invert(1);
+    }
+
+    .track-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .track-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(244, 239, 235, 0.8);
+      text-decoration: none;
+      padding: 8px 16px;
+      border-radius: var(--radius-full);
+      border: 1px solid rgba(228, 168, 83, 0.25);
+      background: rgba(255, 255, 255, 0.04);
+      transition: all var(--transition-fast);
+    }
+
+    .track-back-btn:hover {
+      background: rgba(228, 168, 83, 0.15);
+      color: #E4A853;
+      border-color: #E4A853;
+      transform: translateY(-1px);
+    }
+
+    .track-main {
+      flex: 1;
+      padding: 48px 24px 80px;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .track-hero {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .track-pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      background: rgba(228, 168, 83, 0.12);
+      border: 1px solid rgba(228, 168, 83, 0.35);
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #E4A853;
+      margin-bottom: 16px;
+    }
+
+    .track-title {
+      font-family: var(--font-serif);
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #FFFFFF 30%, #E4A853 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .track-subtitle {
+      font-size: 15px;
+      color: rgba(244, 239, 235, 0.7);
+      max-width: 560px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* Search Box */
+    .track-search-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(228, 168, 83, 0.25);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      margin-bottom: 36px;
+    }
+
+    .track-search-form {
+      display: flex;
+      gap: 12px;
+      position: relative;
+    }
+
+    .track-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .track-input-icon {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #E4A853;
+      pointer-events: none;
+    }
+
+    .track-search-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 16px 20px 16px 52px;
+      background: rgba(13, 14, 21, 0.6);
+      border: 1.5px solid rgba(228, 168, 83, 0.3);
+      border-radius: 12px;
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      font-family: inherit;
+      transition: all var(--transition-fast);
+      text-transform: uppercase;
+    }
+
+    .track-search-input::placeholder {
+      text-transform: none;
+      letter-spacing: normal;
+      color: rgba(255, 255, 255, 0.35);
+      font-weight: 400;
+    }
+
+    .track-search-input:focus {
+      outline: none;
+      border-color: #E4A853;
+      background: rgba(13, 14, 21, 0.85);
+      box-shadow: 0 0 0 3px rgba(228, 168, 83, 0.25);
+    }
+
+    .track-submit-btn {
+      padding: 0 32px;
+      background: linear-gradient(135deg, #E4A853 0%, #C59160 100%);
+      color: #121019;
+      font-weight: 700;
+      font-size: 15px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+      box-shadow: 0 4px 16px rgba(228, 168, 83, 0.3);
+      white-space: nowrap;
+    }
+
+    .track-submit-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(228, 168, 83, 0.45);
+      background: linear-gradient(135deg, #f0ba6c 0%, #d49f6d 100%);
+    }
+
+    .track-submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .track-recent-helper {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: rgba(244, 239, 235, 0.6);
+    }
+
+    .track-recent-pill {
+      background: rgba(228, 168, 83, 0.1);
+      border: 1px dashed rgba(228, 168, 83, 0.4);
+      color: #E4A853;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all var(--transition-fast);
+    }
+
+    .track-recent-pill:hover {
+      background: rgba(228, 168, 83, 0.25);
+      border-style: solid;
+      transform: translateY(-1px);
+    }
+
+    /* Result Card */
+    .track-result-wrapper {
+      display: none;
+      animation: fadeInTrack 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .track-result-wrapper.active {
+      display: block;
+    }
+
+    @keyframes fadeInTrack {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .track-card {
+      background: rgba(25, 23, 34, 0.85);
+      border: 1px solid rgba(228, 168, 83, 0.3);
+      border-radius: 24px;
+      padding: 36px 32px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .track-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #C59160, #E4A853, #f7d59b, #C59160);
+    }
+
+    /* Order Header Banner inside card */
+    .track-order-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+
+    .track-order-id-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .track-order-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(228, 168, 83, 0.8);
+    }
+
+    .track-order-id-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .track-order-id-val {
+      font-family: monospace;
+      font-size: 24px;
+      font-weight: 700;
+      color: #FFFFFF;
+      letter-spacing: 1px;
+    }
+
+    .btn-copy-track-id {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: rgba(244, 239, 235, 0.8);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-copy-track-id:hover {
+      background: rgba(228, 168, 83, 0.2);
+      color: #E4A853;
+      border-color: #E4A853;
+    }
+
+    .track-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .status-badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 10px currentColor;
+      animation: pulseDot 1.8s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+
+    /* Status Colors */
+    .status-pending { background: rgba(228, 168, 83, 0.18); color: #E4A853; border: 1px solid rgba(228, 168, 83, 0.4); }
+    .status-confirmed { background: rgba(91, 174, 106, 0.18); color: #5BAE6A; border: 1px solid rgba(91, 174, 106, 0.4); }
+    .status-preparing { background: rgba(197, 145, 96, 0.18); color: #E4C099; border: 1px solid rgba(197, 145, 96, 0.4); }
+    .status-shipped { background: rgba(107, 141, 214, 0.18); color: #6B8DD6; border: 1px solid rgba(107, 141, 214, 0.4); }
+    .status-delivered { background: rgba(76, 175, 80, 0.18); color: #4CAF50; border: 1px solid rgba(76, 175, 80, 0.4); }
+    .status-cancelled { background: rgba(207, 92, 92, 0.18); color: #CF5C5C; border: 1px solid rgba(207, 92, 92, 0.4); }
+
+    /* Visual Stepper */
+    .track-stepper-section {
+      padding: 36px 0 28px;
+      position: relative;
+    }
+
+    .track-stepper {
+      display: flex;
+      justify-content: space-between;
+      position: relative;
+      margin: 0 20px;
+    }
+
+    .track-stepper-line-bg {
+      position: absolute;
+      top: 24px;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      z-index: 1;
+    }
+
+    .track-stepper-line-fill {
+      position: absolute;
+      top: 24px;
+      left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #E4A853, #5BAE6A);
+      border-radius: 4px;
+      z-index: 2;
+      transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 0 12px rgba(228, 168, 83, 0.6);
+    }
+
+    .track-step-item {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      flex: 1;
+    }
+
+    .step-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #191412;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.4);
+      margin-bottom: 12px;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .track-step-item.completed .step-circle {
+      border-color: #5BAE6A;
+      background: rgba(91, 174, 106, 0.15);
+      color: #5BAE6A;
+      box-shadow: 0 0 15px rgba(91, 174, 106, 0.3);
+    }
+
+    .track-step-item.active .step-circle {
+      border-color: #E4A853;
+      background: linear-gradient(135deg, rgba(228, 168, 83, 0.3), rgba(197, 145, 96, 0.2));
+      color: #E4A853;
+      box-shadow: 0 0 20px rgba(228, 168, 83, 0.5);
+      transform: scale(1.12);
+    }
+
+    .step-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(244, 239, 235, 0.6);
+      margin-bottom: 3px;
+      transition: color 0.3s;
+    }
+
+    .track-step-item.active .step-label {
+      color: #E4A853;
+      font-weight: 700;
+    }
+
+    .track-step-item.completed .step-label {
+      color: #FFFFFF;
+    }
+
+    .step-subtext {
+      font-size: 11px;
+      color: rgba(244, 239, 235, 0.4);
+      max-width: 110px;
+      line-height: 1.3;
+    }
+
+    /* Cancelled banner */
+    .track-cancelled-banner {
+      display: none;
+      background: rgba(207, 92, 92, 0.15);
+      border: 1px solid rgba(207, 92, 92, 0.4);
+      border-radius: 14px;
+      padding: 18px 24px;
+      margin: 20px 0;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .track-cancelled-banner.active {
+      display: flex;
+    }
+
+    .cancelled-icon {
+      font-size: 28px;
+    }
+
+    .cancelled-text h4 {
+      margin: 0 0 4px;
+      color: #CF5C5C;
+      font-size: 16px;
+    }
+
+    .cancelled-text p {
+      margin: 0;
+      font-size: 13px;
+      color: rgba(244, 239, 235, 0.7);
+    }
+
+    /* Live Update Note Highlight */
+    .track-status-summary-box {
+      background: rgba(228, 168, 83, 0.08);
+      border: 1px solid rgba(228, 168, 83, 0.25);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .summary-sparkle-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .summary-text-group {
+      flex: 1;
+    }
+
+    .summary-headline {
+      font-size: 14px;
+      font-weight: 700;
+      color: #E4A853;
+      margin-bottom: 4px;
+    }
+
+    .summary-body {
+      font-size: 13px;
+      color: rgba(244, 239, 235, 0.85);
+      line-height: 1.5;
+    }
+
+    .summary-business-note {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.25);
+      border-left: 3px solid #E4A853;
+      border-radius: 4px;
+      font-style: italic;
+      color: #FFFFFF;
+      font-size: 12.5px;
+    }
+
+    /* Order Details Grid */
+    .track-details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .detail-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .detail-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: rgba(228, 168, 83, 0.7);
+      margin-bottom: 6px;
+    }
+
+    .detail-val {
+      font-size: 15px;
+      font-weight: 600;
+      color: #FFFFFF;
+      line-height: 1.4;
+    }
+
+    .detail-val-highlight {
+      color: #E4A853;
+      font-weight: 700;
+      font-size: 17px;
+    }
+
+    /* Status History Timeline */
+    .track-timeline-wrap {
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .track-timeline-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(228, 168, 83, 0.8);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .track-history-list {
+      position: relative;
+      padding-left: 24px;
+    }
+
+    .track-history-list::before {
+      content: '';
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 7px;
+      width: 2px;
+      background: rgba(228, 168, 83, 0.25);
+    }
+
+    .track-history-item {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    .track-history-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .history-dot {
+      position: absolute;
+      left: -24px;
+      top: 5px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #191412;
+      border: 2px solid #E4A853;
+      box-shadow: 0 0 8px rgba(228, 168, 83, 0.4);
+    }
+
+    .history-content {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    .history-status-label {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: #FFFFFF;
+    }
+
+    .history-time {
+      font-size: 11px;
+      color: rgba(244, 239, 235, 0.5);
+    }
+
+    .history-note {
+      font-size: 12.5px;
+      color: rgba(244, 239, 235, 0.8);
+      line-height: 1.4;
+    }
+
+    /* Actions Bottom Bar */
+    .track-card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+
+    .track-sync-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: rgba(244, 239, 235, 0.6);
+    }
+
+    .sync-live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #5BAE6A;
+      box-shadow: 0 0 8px #5BAE6A;
+    }
+
+    .track-action-buttons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-track-refresh {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-track-refresh:hover {
+      background: rgba(228, 168, 83, 0.15);
+      color: #E4A853;
+      border-color: #E4A853;
+    }
+
+    .btn-track-refresh.is-spinning svg {
+      animation: spinRefresh 0.8s linear infinite;
+    }
+
+    @keyframes spinRefresh {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .btn-track-whatsapp {
+      background: linear-gradient(135deg, #25D366, #128C7E);
+      color: #FFFFFF;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(37, 211, 102, 0.3);
+      transition: all var(--transition-fast);
+    }
+
+    .btn-track-whatsapp:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(37, 211, 102, 0.45);
+    }
+
+    .btn-track-share {
+      background: rgba(228, 168, 83, 0.12);
+      border: 1px solid rgba(228, 168, 83, 0.3);
+      color: #E4A853;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all var(--transition-fast);
+    }
+
+    .btn-track-share:hover {
+      background: rgba(228, 168, 83, 0.25);
+      transform: translateY(-1px);
+    }
+
+    /* Error / Not Found Card */
+    .track-error-card {
+      display: none;
+      background: rgba(207, 92, 92, 0.1);
+      border: 1px solid rgba(207, 92, 92, 0.35);
+      border-radius: 20px;
+      padding: 36px 32px;
+      text-align: center;
+      backdrop-filter: blur(16px);
+      margin-bottom: 30px;
+      animation: fadeInTrack 0.3s ease;
+    }
+
+    .track-error-card.active {
+      display: block;
+    }
+
+    .error-icon-large {
+      font-size: 40px;
+      margin-bottom: 12px;
+    }
+
+    .track-error-card h3 {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+    }
+
+    .track-error-card p {
+      font-size: 14px;
+      color: rgba(244, 239, 235, 0.75);
+      max-width: 480px;
+      margin: 0 auto 20px;
+      line-height: 1.5;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 768px) {
+      .track-main {
+        padding: 32px 16px 60px;
+      }
+
+      .track-search-form {
+        flex-direction: column;
+      }
+
+      .track-submit-btn {
+        padding: 16px;
+      }
+
+      .track-card {
+        padding: 24px 18px;
+      }
+
+      .track-stepper {
+        margin: 0 5px;
+      }
+
+      .step-circle {
+        width: 40px;
+        height: 40px;
+        font-size: 15px;
+      }
+
+      .step-label {
+        font-size: 11px;
+      }
+
+      .step-subtext {
+        display: none;
+      }
+
+      .track-card-actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .track-action-buttons {
+        flex-direction: column;
+        width: 100%;
+      }
+
+      .btn-track-refresh,
+      .btn-track-whatsapp,
+      .btn-track-share {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body class="track-page-body">
+
+  <!-- Minimal Brand Header -->
+  <header class="track-header">
+    <div class="track-header-inner">
+      <a href="./index.html" class="track-brand" title="Tales of Tohfey Home">
+        <img src="./tohfey-crest.png" alt="Tales of Tohfey Crest" class="track-brand-crest">
+        <img src="./tohfey-wordmark.png" alt="Tales of tohfey" class="track-brand-text">
+      </a>
+
+      <div class="track-header-actions">
+        <a href="./index.html" class="track-back-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Explore Boutique Store</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="track-main">
+
+    <!-- Hero Title -->
+    <div class="track-hero">
+      <div class="track-pill-badge">
+        <span>✨ LIVE ORDER STATUS</span>
+      </div>
+      <h1 class="track-title">Track Your Tohfey Creation</h1>
+      <p class="track-subtitle">Enter your Order ID below to view live updates as our artisans handcraft, package, and dispatch your personalized gift.</p>
+    </div>
+
+    <!-- Search Form Card -->
+    <div class="track-search-card">
+      <form id="trackSearchForm" class="track-search-form">
+        <div class="track-input-wrap">
+          <svg class="track-input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input 
+            type="text" 
+            id="orderTrackInput" 
+            class="track-search-input" 
+            placeholder="Enter Order ID (e.g. TF-261015-ABCDE)" 
+            autocomplete="off"
+            required
+          >
+        </div>
+        <button type="submit" id="trackSearchBtn" class="track-submit-btn">
+          <span>Track Order</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+      </form>
+
+      <div class="track-recent-helper" id="trackRecentHelper" style="display: none;">
+        <span>Recently placed:</span>
+        <button type="button" class="track-recent-pill" id="recentOrderIdPill">TF-XXXXXX</button>
+      </div>
+    </div>
+
+    <!-- Error / Not Found Message -->
+    <div class="track-error-card" id="trackErrorCard">
+      <div class="error-icon-large">🔎</div>
+      <h3 id="trackErrorTitle">Order Not Found</h3>
+      <p id="trackErrorMessage">We couldn't locate an order matching that ID. Please check the spelling in your confirmation email or message our concierge.</p>
+      <a href="https://wa.me/919892238706" target="_blank" class="btn-track-whatsapp" style="display: inline-flex;">
+        <span>💬 Contact Tohfey Concierge on WhatsApp</span>
+      </a>
+    </div>
+
+    <!-- Order Result Card -->
+    <div class="track-result-wrapper" id="trackResultWrapper">
+      <div class="track-card">
+
+        <!-- Top Order Info Header -->
+        <div class="track-order-header">
+          <div class="track-order-id-group">
+            <span class="track-order-label">TOHFEY ORDER REGISTRY</span>
+            <div class="track-order-id-row">
+              <span class="track-order-id-val" id="trackDisplayOrderId">TF-000000-00000</span>
+              <button type="button" class="btn-copy-track-id" id="copyTrackIdBtn" title="Copy Order ID">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span id="copyTrackIdText">Copy</span>
+              </button>
+            </div>
+            <span class="history-time" id="trackPlacedDate">Placed on October 15, 2026</span>
+          </div>
+
+          <!-- Dynamic Status Badge -->
+          <div class="track-status-badge status-pending" id="trackStatusBadge">
+            <span class="status-badge-dot"></span>
+            <span id="trackStatusBadgeText">Pending</span>
+          </div>
+        </div>
+
+        <!-- Cancelled Alert (Only shown if status is cancelled) -->
+        <div class="track-cancelled-banner" id="trackCancelledBanner">
+          <div class="cancelled-icon">⚠️</div>
+          <div class="cancelled-text">
+            <h4>This order was cancelled</h4>
+            <p id="trackCancelledNote">Please reach out to our concierge team if you have any questions or wish to re-order.</p>
+          </div>
+        </div>
+
+        <!-- Visual Milestone Stepper (5-step pipeline) -->
+        <div class="track-stepper-section" id="trackStepperSection">
+          <div class="track-stepper">
+            <div class="track-stepper-line-bg"></div>
+            <div class="track-stepper-line-fill" id="trackStepperFill" style="width: 10%;"></div>
+
+            <!-- Step 1: Placed -->
+            <div class="track-step-item" id="stepPlaced">
+              <div class="step-circle">🕐</div>
+              <span class="step-label">Order Placed</span>
+              <span class="step-subtext">Received in registry</span>
+            </div>
+
+            <!-- Step 2: Confirmed -->
+            <div class="track-step-item" id="stepConfirmed">
+              <div class="step-circle">✅</div>
+              <span class="step-label">Confirmed</span>
+              <span class="step-subtext">Accepted &amp; queued</span>
+            </div>
+
+            <!-- Step 3: Preparing -->
+            <div class="track-step-item" id="stepPreparing">
+              <div class="step-circle">🎁</div>
+              <span class="step-label">Preparing</span>
+              <span class="step-subtext">Artisans crafting</span>
+            </div>
+
+            <!-- Step 4: Shipped -->
+            <div class="track-step-item" id="stepShipped">
+              <div class="step-circle">🚚</div>
+              <span class="step-label">Dispatched</span>
+              <span class="step-subtext">Out for delivery</span>
+            </div>
+
+            <!-- Step 5: Delivered -->
+            <div class="track-step-item" id="stepDelivered">
+              <div class="step-circle">🎉</div>
+              <span class="step-label">Delivered</span>
+              <span class="step-subtext">Handed over with love</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Status Summary Box -->
+        <div class="track-status-summary-box" id="trackSummaryBox">
+          <div class="summary-sparkle-icon">✨</div>
+          <div class="summary-text-group">
+            <div class="summary-headline" id="summaryHeadline">Your order is currently being processed.</div>
+            <div class="summary-body" id="summaryBody">Our concierge team will review details and begin curation.</div>
+            <div class="summary-business-note" id="summaryBusinessNote" style="display: none;"></div>
+          </div>
+        </div>
+
+        <!-- Order Specification Details Grid -->
+        <div class="track-details-grid">
+          <div class="detail-card">
+            <div class="detail-label">Curated Tohfa</div>
+            <div class="detail-val" id="trackProductName">Artisanal Hamper</div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-label">Quantity &amp; Total</div>
+            <div class="detail-val" id="trackQuantityTotal">1 item &bull; <span class="detail-val-highlight">₹0</span></div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-label">Payment Method</div>
+            <div class="detail-val" id="trackPaymentMethod">Cash on Delivery</div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-label">Delivery Destination</div>
+            <div class="detail-val" id="trackDeliveryCity">Mumbai, MH</div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-label">Preferred Date</div>
+            <div class="detail-val" id="trackDeliveryDate">To be confirmed</div>
+          </div>
+          <div class="detail-card">
+            <div class="detail-label">Recipient / Customer</div>
+            <div class="detail-val" id="trackCustomerName">Valued Patron</div>
+          </div>
+        </div>
+
+        <!-- Status History & Audit Log -->
+        <div class="track-timeline-wrap">
+          <div class="track-timeline-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>Status Timeline &amp; Activity Log</span>
+          </div>
+
+          <div class="track-history-list" id="trackHistoryList">
+            <!-- Timeline entries rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Card Bottom Action Row -->
+        <div class="track-card-actions">
+          <div class="track-sync-indicator">
+            <span class="sync-live-dot"></span>
+            <span id="trackSyncStatusText">Live synchronization active</span>
+          </div>
+
+          <div class="track-action-buttons">
+            <button type="button" class="btn-track-refresh" id="btnTrackRefresh" title="Refresh order status">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span>Refresh Status</span>
+            </button>
+
+            <button type="button" class="btn-track-share" id="btnTrackShare" title="Copy tracking link">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+              <span id="shareBtnText">Share Link</span>
+            </button>
+
+            <a href="https://wa.me/919892238706" target="_blank" class="btn-track-whatsapp" id="trackWhatsAppBtn">
+              💬 WhatsApp Concierge
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <script type="module" src="./track.js"></script>
+</body>
+</html>

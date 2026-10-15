@@ -757,12 +757,26 @@ const confirmedOrderId = document.getElementById('confirmedOrderId');
 const copyConfirmedOrderIdBtn = document.getElementById('copyConfirmedOrderIdBtn');
 const copyIdBtnText = document.getElementById('copyIdBtnText');
 const reopenWhatsAppBtn = document.getElementById('reopenWhatsAppBtn');
+const trackPlacedOrderBtn = document.getElementById('trackPlacedOrderBtn');
 const orderSuccessDetails = document.getElementById('orderSuccessDetails');
+
+// Auto-redirect if URL contains ?track=TF-XXXXX or ?id=TF-XXXXX
+try {
+  const urlParams = new URLSearchParams(window.location.search);
+  const trackParam = urlParams.get('track') || urlParams.get('id');
+  if (trackParam && trackParam.trim().toUpperCase().startsWith('TF-')) {
+    window.location.href = `./track.html?id=${encodeURIComponent(trackParam.trim().toUpperCase())}`;
+  }
+} catch (_) {}
 
 function openOrderSuccessModal(order, whatsappUrl) {
   if (!orderSuccessModal) return;
 
   if (confirmedOrderId) confirmedOrderId.textContent = order.id;
+
+  if (trackPlacedOrderBtn && order.id) {
+    trackPlacedOrderBtn.href = `./track.html?id=${encodeURIComponent(order.id)}`;
+  }
 
   if (reopenWhatsAppBtn) {
     reopenWhatsAppBtn.href = whatsappUrl || '#';
@@ -950,13 +964,27 @@ function initHighlightsBelt() {
 
   function renderBelt() {
     const config = getHighlightBeltConfig();
+    const products = getHighlightedProducts();
 
-    if (!config || config.enabled === false) {
+    const isVisible = !!(config && config.enabled !== false && products && products.length > 0);
+
+    // Sync header navbar link visibility with belt state
+    document.querySelectorAll('a[href="#highlights-belt-section"]').forEach(navLink => {
+      const parentLi = navLink.closest('li');
+      if (parentLi) {
+        parentLi.style.display = isVisible ? '' : 'none';
+      } else {
+        navLink.style.display = isVisible ? '' : 'none';
+      }
+    });
+
+    if (!isVisible) {
       section.classList.add('is-hidden');
+      track.innerHTML = '';
       return;
-    } else {
-      section.classList.remove('is-hidden');
     }
+
+    section.classList.remove('is-hidden');
 
     if (titleEl && config.title) titleEl.textContent = config.title;
     if (pillEl && config.badge) pillEl.textContent = config.badge;
@@ -966,12 +994,6 @@ function initHighlightsBelt() {
     if (config.speed === 'slow') durationSeconds = 50;
     else if (config.speed === 'fast') durationSeconds = 22;
     track.style.setProperty('--belt-speed', `${durationSeconds}s`);
-
-    const products = getHighlightedProducts();
-    if (!products || products.length === 0) {
-      section.classList.add('is-hidden');
-      return;
-    }
 
     track.innerHTML = '';
 
