@@ -7,12 +7,15 @@ import { createClient } from '@supabase/supabase-js';
 const STORAGE_KEY_SUPABASE_URL = 'tohfey_supabase_url';
 const STORAGE_KEY_SUPABASE_KEY = 'tohfey_supabase_anon_key';
 
-// Check environment variables first (permanent .env config), then localStorage fallback
+const DEFAULT_SUPABASE_URL = 'https://jkscxwmiftidokiwbuzu.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_zhS3nbghrod4zWEzibHZVA_Ty4okA-a';
+
+// Check environment variables first (permanent .env config), then localStorage fallback, then default cloud config
 export function getSupabaseConfig() {
   const envUrl = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_URL : '') || '';
   const envKey = (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_SUPABASE_ANON_KEY : '') || '';
 
-  // If env vars are set (from .env file), always use them — they are the permanent config
+  // If env vars are set (from .env file or Vercel environment variables), always use them
   if (envUrl.trim() && envKey.trim()) {
     return {
       url: envUrl.trim(),
@@ -22,7 +25,7 @@ export function getSupabaseConfig() {
     };
   }
 
-  // Fallback to localStorage (only if .env is not set)
+  // Fallback to localStorage
   let storedUrl = '';
   let storedKey = '';
   try {
@@ -30,14 +33,14 @@ export function getSupabaseConfig() {
     storedKey = localStorage.getItem(STORAGE_KEY_SUPABASE_KEY) || '';
   } catch (_) {}
 
-  const url = storedUrl.trim();
-  const key = storedKey.trim();
+  const url = storedUrl.trim() || DEFAULT_SUPABASE_URL;
+  const key = storedKey.trim() || DEFAULT_SUPABASE_KEY;
 
   return {
     url,
     key,
     isConfigured: Boolean(url && key && url.startsWith('http')),
-    source: url && key ? 'localStorage' : 'none'
+    source: storedUrl && storedKey ? 'localStorage' : 'default'
   };
 }
 

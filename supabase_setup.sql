@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS public.products (
 -- Ensure columns exist if table was already created
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_highlighted BOOLEAN DEFAULT false;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS highlight_badge TEXT DEFAULT '';
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS original_price NUMERIC(10, 2) DEFAULT NULL;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS discount_percent INT DEFAULT NULL;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS discount_badge TEXT DEFAULT NULL;
 
 -- Enable Row Level Security (RLS)
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;

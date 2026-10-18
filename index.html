@@ -6,13 +6,28 @@
   <title>TOHFEY &mdash; Curated Luxury Gift Boxes &amp; Unforgettable Moments</title>
   <meta name="description" content="Experience the art of heartfelt giving. Explore the Tohfey luxury unboxing experience with personalized keepsakes, floral arrangements, and cherished memories.">
   
+  <link rel="icon" type="image/png" href="./tohfey-crest.png">
+  <link rel="canonical" href="https://talesoftohfey.store">
+  
+  <!-- Open Graph & Social Sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://talesoftohfey.store/">
+  <meta property="og:title" content="Tales of Tohfey &mdash; Bespoke Luxury Gifts &amp; Keepsakes">
+  <meta property="og:description" content="Experience the art of heartfelt giving. Explore Tohfey luxury unboxing with personalized keepsakes, everlasting florals, and custom folios.">
+  <meta property="og:image" content="https://talesoftohfey.store/tohfey-crest.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Tales of Tohfey &mdash; Bespoke Luxury Gifts">
+  <meta name="twitter:description" content="Experience the art of heartfelt giving. Bespoke artisanal gift boxes, everlasting florals, and custom keepsakes.">
+  <meta name="twitter:image" content="https://talesoftohfey.store/tohfey-crest.png">
+
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="./style.css">
-  <link rel="preload" as="image" href="./hero-mobile-bg.jpg" media="(max-width: 768px)">
+  <link rel="preload" as="image" href="./hero-slide-1.png">
+  <link rel="preload" as="image" href="./hero-slide-2.png">
 </head>
 <body>
   <!-- Preloader Screen -->
@@ -27,12 +42,8 @@
         </svg>
       </div>
       <h2 class="preloader-title">TOHFEY</h2>
-      <p class="preloader-subtitle">Preparing your unboxing experience</p>
-      
-      <div class="progress-bar-container">
-        <div id="progressBar" class="progress-bar"></div>
-      </div>
-      <div id="progressText" class="progress-text">0%</div>
+      <p class="preloader-subtitle">Curated Luxury Gifting</p>
+      <div class="preloader-shimmer-line"></div>
     </div>
   </div>
 
@@ -46,13 +57,19 @@
 
       <nav class="nav-links" id="navLinks">
         <a href="#unboxing-section" class="nav-link active">The Experience</a>
-        <a href="#highlights-belt-section" class="nav-link">Specials</a>
+        <a href="#highlights-belt-section" class="nav-link">Highlights</a>
         <a href="#menu-section" class="nav-link">Curated Menu</a>
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="./track.html" class="nav-link nav-track-link" id="navTrackOrderBtn">Track Order</a>
       </nav>
 
       <div class="nav-actions">
+        <button class="nav-search-btn" id="navSearchBtn" aria-label="Search catalog products" title="Search gifts &amp; collections">
+          <svg class="nav-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
         <a href="#customize-cta" class="btn btn-primary nav-cta">Curate a Tohfa</a>
         <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
           <span class="hamburger-bar"></span>
@@ -61,44 +78,163 @@
         </button>
       </div>
     </div>
+
+    <!-- Transformed Navbar Search Interface (Morphs into header on search) -->
+    <div class="navbar-search-wrapper" id="navbarSearchWrapper" aria-hidden="true">
+      <div class="navbar-search-inner">
+        <div class="navbar-search-left-crest">
+          <img src="./tohfey-crest.png" alt="Tales of Tohfey Crest" class="search-crest-img">
+        </div>
+
+        <div class="navbar-search-field">
+          <div class="navbar-search-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </div>
+          <input 
+            type="search" 
+            id="navbarSearchInput" 
+            class="navbar-search-input" 
+            placeholder="Search gifts, preserved roses, hampers, nikahnama..." 
+            aria-label="Search Tohfey catalog"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button type="button" class="navbar-search-clear" id="navbarSearchClearBtn" aria-label="Clear search query" style="display: none;" title="Clear search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Quick Trending Pills in Navbar -->
+        <div class="navbar-search-pills" id="navbarSearchPills">
+          <span class="navbar-pills-label">Trending:</span>
+          <button type="button" class="nav-search-pill" data-query="Velvet">Velvet</button>
+          <button type="button" class="nav-search-pill" data-query="Roses">Roses</button>
+          <button type="button" class="nav-search-pill" data-query="Nikahnama">Nikahnama</button>
+          <button type="button" class="nav-search-pill nav-pill-discount" data-filter="discount">🏷️ Specials</button>
+        </div>
+
+        <button type="button" class="navbar-search-close" id="navbarSearchCloseBtn" aria-label="Close search" title="Close search (Esc)">
+          <span class="close-icon-text">ESC</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
   </header>
 
-  <!-- Sticky Canvas Hero Scroller Container -->
-  <section class="scroll-hero-container" id="unboxing-section">
-    <div class="canvas-sticky-wrap" id="canvasWrap">
-      <canvas id="unboxingCanvas"></canvas>
-      <div class="cinematic-vignette"></div>
+  <!-- Top Experience Showcase: Hero Slider + Immediate "Ready to Gift" CTA -->
+  <section class="top-showcase-wrapper" id="unboxing-section" aria-label="Tales of Tohfey Experience">
+    <!-- Hero Showcase Slider Section (Swipeable Showcase) -->
+    <div class="hero-slider-section" aria-label="Tales of Tohfey Hero Showcase">
+      <div class="hero-slider-container" id="heroSliderContainer">
+        <div class="hero-slider-track" id="heroSliderTrack">
+          <!-- Slide 1: Primary Hero Image (Active on Mobile and Desktop) -->
+          <div class="hero-slide active" data-slide-index="0" aria-label="Slide 1 of 2: Tales of Tohfey — Your Destination for Personalised Gifting">
+            <img 
+              src="./hero-slide-1.png" 
+              alt="Tales of Tohfey — Your Destination for Personalised Gifting. Wedding details, birthday gifts and keepsakes made just for you." 
+              class="hero-slide-img" 
+              loading="eager" 
+              fetchpriority="high"
+              draggable="false"
+            >
+          </div>
+          <!-- Slide 2: More Than Just Gifts (Active with swipe on mobile and desktop) -->
+          <div class="hero-slide" data-slide-index="1" aria-label="Slide 2 of 2: Tales of Tohfey — More Than Just Gifts">
+            <img 
+              src="./hero-slide-2.png" 
+              alt="Tales of Tohfey — More Than Just Gifts. Thoughtful surprises for the people who make your story special." 
+              class="hero-slide-img" 
+              loading="lazy"
+              draggable="false"
+            >
+          </div>
+        </div>
 
-      <!-- Hero Content Overlay -->
-      <div class="hero-overlay" id="heroOverlay">
-        <div class="hero-content" id="heroContent">
-          <h1 class="hero-title">
-            <span class="title-line-1">Your Destination for</span>
-            <span class="hero-highlight">Personalised Gifting</span>
-          </h1>
-          <p class="hero-subtitle">Wedding details, birthday gifts &amp; keepsakes made just for you.</p>
+        <!-- Hero Navigation Arrows -->
+        <button type="button" class="hero-nav-btn hero-nav-prev" id="heroPrevBtn" aria-label="Previous Hero Slide" title="Previous slide">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
 
-          <!-- Mobile Hero Quick-Action CTAs -->
-          <div class="hero-mobile-actions">
-            <a href="#menu-section" class="btn btn-primary hero-mobile-cta">Explore Menu &darr;</a>
-            <a href="#customize-cta" class="btn btn-secondary hero-mobile-cta-secondary">Curate a Tohfa</a>
+        <button type="button" class="hero-nav-btn hero-nav-next" id="heroNextBtn" aria-label="Next Hero Slide" title="Next slide">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+
+        <!-- Slide Indicator Dots -->
+        <div class="hero-slider-indicators" id="heroIndicators" role="tablist" aria-label="Slide indicators">
+          <button type="button" class="hero-indicator-dot active" data-slide-to="0" role="tab" aria-selected="true" aria-label="Slide 1: Destination for Personalised Gifting"></button>
+          <button type="button" class="hero-indicator-dot" data-slide-to="1" role="tab" aria-selected="false" aria-label="Slide 2: More Than Just Gifts"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- User-Centric Hero Action & Quick Discovery Section -->
+    <div class="cta-section" id="customize-cta">
+      <div class="container">
+        <div class="cta-box luxury-card">
+          <div class="cta-badge luxury-kicker">
+            <span class="kicker-gem">✦</span>
+            <span class="cta-badge-text">Bespoke &amp; Curated Gifting</span>
+            <span class="kicker-gem">✦</span>
+          </div>
+          <h2 class="cta-title">Ready To Gift An Unforgettable Moment?</h2>
+          <p class="cta-desc">Choose from our handcrafted collections or build a personalized box with custom polaroids &amp; wax-sealed letters.</p>
+          
+          <!-- Dual User-Centric Action Buttons -->
+          <div class="cta-actions">
+            <a href="#menu-section" class="btn btn-outline hero-explore-btn" id="heroExploreBtn">
+              <span>Explore Gifts</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <polyline points="19 12 12 19 5 12"></polyline>
+              </svg>
+            </a>
+            <button type="button" class="btn btn-primary cta-order-btn" id="orderNowBtn">
+              <span>Customize Your Gift</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
           </div>
 
-          <div class="hero-scroll-hint" id="heroScrollHint">
-            <span class="scroll-hint-text">Scroll to unbox</span>
-            <div class="scroll-hint-pill">
-              <span class="scroll-hint-dot"></span>
+          <!-- Quick Discovery Occasion / Category Pills (Mobile Quick Jump) -->
+          <div class="hero-quick-pills" id="heroQuickPills" aria-label="Popular Categories">
+            <button type="button" class="hero-quick-pill active" data-cat="All">✨ All Offerings</button>
+            <button type="button" class="hero-quick-pill" data-cat="Hampers">🎁 Hampers</button>
+            <button type="button" class="hero-quick-pill" data-cat="Bouquets">💐 Bouquets</button>
+            <button type="button" class="hero-quick-pill" data-cat="Nikahnama">📜 Nikahnama</button>
+            <button type="button" class="hero-quick-pill" data-cat="Keepsakes">✨ Keepsakes</button>
+          </div>
+
+          <!-- Trust & Service Highlights Strip -->
+          <div class="hero-trust-strip">
+            <div class="trust-item">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+              <span>100% Artisanal</span>
             </div>
-          </div>
-
-          <!-- Subtle Mobile Hint for Desktop Experience -->
-          <div class="desktop-experience-hint" id="desktopExpHint">
-            <svg class="desktop-hint-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-            <span>Enable desktop mode for better experience</span>
+            <div class="trust-divider">&bull;</div>
+            <div class="trust-item">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+              <span>Handwritten Notes</span>
+            </div>
+            <div class="trust-divider">&bull;</div>
+            <div class="trust-item">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+              <span>Express Delivery</span>
+            </div>
           </div>
         </div>
       </div>
@@ -114,24 +250,32 @@
         <p class="section-desc">Select a category to explore our bespoke artisanal gift boxes, everlasting florals, luxury nikahnamas, and custom keepsakes.</p>
       </div>
 
-      <!-- Integrated Highlights & Specials Belt (compact, inside menu section) -->
-      <div class="highlights-belt-inline" id="highlights-belt-section" aria-label="Curated Specials & Highlights">
+      <!-- Artisanal Video Stories Spotlight -->
+      <div class="highlights-belt-inline video-stories-belt" id="highlights-belt-section" aria-label="Curated Story Highlights">
         <div class="highlights-inline-top">
-          <div class="highlights-pill">
-            <span class="pill-sparkle">✨</span>
-            <span class="pill-text" id="highlightsPillText">ARTISANAL SPOTLIGHT</span>
+          <div class="highlights-header-left">
+            <span class="highlights-pill" id="highlightsPill">
+              <span class="pill-sparkle">✨</span>
+              <span class="pill-text" id="highlightsPillText">Spotlight</span>
+            </span>
+            <h3 class="highlights-inline-title" id="highlightsSectionTitle">Curated Moments</h3>
           </div>
-          <span class="highlights-inline-title" id="highlightsSectionTitle">Curated Highlights &amp; Specials</span>
-          <div class="highlights-footer-hint">
-            <span class="belt-status-dot"></span>
-            <span class="belt-hint-text">Hover to pause</span>
+          <div class="highlights-header-controls">
+            <div class="story-nav-arrows">
+              <button type="button" class="story-arrow-btn" id="storyPrevBtn" aria-label="Previous Stories" title="Previous story">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button type="button" class="story-arrow-btn" id="storyNextBtn" aria-label="Next Stories" title="Next story">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
           </div>
         </div>
 
         <!-- Belt Viewport -->
-        <div class="highlights-viewport" id="highlightsViewport">
-          <div class="highlights-track" id="highlightsTrack">
-            <!-- Populated dynamically via JS -->
+        <div class="highlights-viewport video-stories-viewport" id="highlightsViewport">
+          <div class="highlights-track video-stories-track" id="highlightsTrack">
+            <!-- Vertical Video Story Cards populated dynamically via JS -->
           </div>
         </div>
       </div>
@@ -148,6 +292,12 @@
         <div class="catalog-summary">
           <span class="catalog-dot"></span>
           <span class="catalog-count" id="catalogCount">Loading collections...</span>
+        </div>
+        <div class="catalog-filter-reset-wrap" id="catalogResetWrap" style="display: none;">
+          <button type="button" class="btn-reset-filters" id="resetCatalogFiltersBtn">
+            <span>Clear search &amp; filter</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
         </div>
       </div>
 
@@ -199,20 +349,7 @@
 
 
 
-  <!-- Call to Action Banner -->
-  <section class="section cta-section" id="customize-cta">
-    <div class="container">
-      <div class="cta-box">
-        <div class="cta-decorative-circle"></div>
-        <span class="sub-heading light">MAKE SOMEONE SMILE TODAY</span>
-        <h2 class="cta-title">Ready To Gift An Unforgettable Moment?</h2>
-        <p class="cta-desc">Customize your Tohfey gift box today with tailored gifts, custom polaroids, and hand-written letters.</p>
-        <div class="cta-actions">
-          <button class="btn btn-primary btn-large" id="orderNowBtn">Customize your Gift</button>
-        </div>
-      </div>
-    </div>
-  </section>
+
 
   <!-- Footer -->
   <footer class="footer">
@@ -360,6 +497,10 @@
           <div class="summary-line">
             <span>Item Subtotal (<span id="summaryQty">1</span> item):</span>
             <span id="summarySubtotal">₹0</span>
+          </div>
+          <div class="summary-line summary-discount-line" id="summaryDiscountRow" style="display: none;">
+            <span>Special Promotional Discount:</span>
+            <span class="summary-discount-value" id="summaryDiscountAmount">- ₹0</span>
           </div>
           <div class="summary-line">
             <span>Luxury Packaging &amp; Satin Ribbon:</span>
@@ -559,6 +700,63 @@
         </button>
         <p class="custom-submit-note">Our gift concierge will contact you with design options, photos &amp; sample previews.</p>
       </form>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN LUXURY VIDEO STORY VIEWER MODAL -->
+  <div id="storyViewerModal" class="story-viewer-modal" aria-hidden="true" role="dialog" aria-label="Artisanal Video Story">
+    <div class="story-viewer-backdrop" id="storyViewerBackdrop"></div>
+    <div class="story-viewer-dialog">
+      <!-- Story Top Progress Bars -->
+      <div class="story-progress-bar-wrap" id="storyProgressBarWrap">
+        <!-- Injected dynamically via JS -->
+      </div>
+
+      <!-- Story Viewer Header -->
+      <div class="story-viewer-header">
+        <div class="story-viewer-meta">
+          <span class="story-viewer-badge" id="storyViewerBadge">UNBOXING REEL</span>
+          <span class="story-viewer-title" id="storyViewerTitle">Royal Velvet &amp; Gold Unboxing</span>
+        </div>
+        <div class="story-viewer-actions">
+          <button type="button" class="story-header-btn" id="storyViewerMuteBtn" aria-label="Toggle Sound" title="Toggle Sound">
+            <span class="sound-icon-unmuted" id="storySoundIconUnmuted" style="display: none;">🔊</span>
+            <span class="sound-icon-muted" id="storySoundIconMuted">🔇</span>
+          </button>
+          <button type="button" class="story-header-btn story-close-btn" id="storyViewerCloseBtn" aria-label="Close Story">&times;</button>
+        </div>
+      </div>
+
+      <!-- Video Viewport -->
+      <div class="story-video-container" id="storyVideoContainer">
+        <video id="storyViewerVideo" class="story-viewer-video" playsinline webkit-playsinline loop preload="auto"></video>
+        <div class="story-play-indicator" id="storyPlayIndicator">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        </div>
+      </div>
+
+      <!-- Navigation Arrows -->
+      <button type="button" class="story-viewer-nav prev" id="storyViewerPrevBtn" aria-label="Previous Story">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <button type="button" class="story-viewer-nav next" id="storyViewerNextBtn" aria-label="Next Story">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+
+      <!-- Bottom Overlay & Product Card -->
+      <div class="story-viewer-bottom" id="storyViewerBottom">
+        <p class="story-viewer-caption" id="storyViewerCaption">Watch the ribbon untie on our bespoke velvet chest sealed with wax emblem.</p>
+        <div class="story-linked-product-card" id="storyLinkedProductCard" style="display: none;">
+          <div class="story-prod-info">
+            <span class="story-prod-label">Featured Creation</span>
+            <span class="story-prod-name" id="storyProdName">The Royal Velvet Box</span>
+            <span class="story-prod-price" id="storyProdPrice">₹3,899</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm story-order-cta" id="storyOrderCtaBtn">
+            <span>Order This Tohfa ✨</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

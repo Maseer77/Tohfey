@@ -11,6 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
+  <link rel="icon" type="image/png" href="./tohfey-crest.png">
+  
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./admin.css">
 </head>
@@ -276,6 +278,13 @@
                 <option value="All">All Categories</option>
               </select>
             </div>
+            <div class="category-filter-wrap">
+              <select id="adminDiscountFilter">
+                <option value="All">All Pricing</option>
+                <option value="Discounted">🏷️ On Discount / Special Offer</option>
+                <option value="Regular">Regular Price Only</option>
+              </select>
+            </div>
           </div>
 
           <!-- Products Table / Grid -->
@@ -339,32 +348,32 @@
           </div>
         </div>
 
-        <!-- TAB 4: ARTISANAL SPOTLIGHT & CURATED SPECIALS -->
+        <!-- TAB 4: ARTISANAL VIDEO STORIES & REELS -->
         <div id="tabSpotlight" class="admin-tab-pane">
           <div class="pane-header">
             <div>
-              <h2>✨ Artisanal Spotlight &amp; Curated Specials</h2>
-              <p>Control the animated showcase marquee displayed prominently on your customer storefront. Edit the headline, pill label, marquee speed, toggle visibility, and choose which luxury creations to spotlight.</p>
+              <h2>🎬 Artisanal Video Stories &amp; Reels</h2>
+              <p>Upload vertical video stories, craft behind-the-scenes reels, link bespoke creations with direct checkout CTAs, and control storefront marquee sliding animation.</p>
             </div>
             <div class="pane-header-actions">
               <a href="index.html#highlights-belt-section" target="_blank" class="btn btn-outline btn-sm">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
                 <span>Storefront Preview</span>
               </a>
-              <button type="button" id="openAddSpotlightModalBtn" class="btn btn-primary btn-sm">
-                <span>➕ Add Products to Spotlight</span>
+              <button type="button" id="openAddStoryModalBtn" class="btn btn-primary btn-sm">
+                <span>➕ Add New Video Story</span>
               </button>
             </div>
           </div>
 
-          <!-- Spotlight 2-Column Controls Layout: Config Form + Live Simulator -->
+          <!-- Video Stories 2-Column Controls Layout: Config Form + Live Simulator -->
           <div class="spotlight-config-grid">
             <!-- Form Card: Display Configuration -->
             <div class="spotlight-settings-card">
               <div class="spotlight-card-header">
                 <div>
-                  <h3>⚙️ Belt Presentation &amp; Copy</h3>
-                  <p class="card-subtitle">Adjust copy, badge styling, and marquee velocity</p>
+                  <h3>⚙️ Stories Section Presentation &amp; Velocity</h3>
+                  <p class="card-subtitle">Adjust headline, badge label, and marquee sliding animation speed</p>
                 </div>
                 <span class="spotlight-status-tag" id="spotlightStatusTag">Active on Storefront</span>
               </div>
@@ -373,8 +382,8 @@
                 <!-- Master Toggle -->
                 <div class="spotlight-toggle-group">
                   <div class="toggle-info">
-                    <label class="toggle-label" for="spotlightEnabledToggle">Display Artisanal Spotlight on Storefront</label>
-                    <span class="toggle-subtext">Toggle ON to showcase the curated marquee belt just above your catalog offerings.</span>
+                    <label class="toggle-label" for="spotlightEnabledToggle">Display Video Stories on Storefront</label>
+                    <span class="toggle-subtext">Toggle ON to feature vertical video stories prominently on your customer storefront.</span>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="spotlightEnabledToggle" checked>
@@ -385,33 +394,33 @@
                 <div class="form-grid-2" style="margin-top: 16px;">
                   <div class="form-group">
                     <label for="spotlightBadgeInput">Pill Badge Text *</label>
-                    <input type="text" id="spotlightBadgeInput" placeholder="e.g. ARTISANAL SPOTLIGHT" value="ARTISANAL SPOTLIGHT" required>
+                    <input type="text" id="spotlightBadgeInput" placeholder="e.g. ARTISANAL SPOTLIGHT • REELS" value="ARTISANAL SPOTLIGHT • REELS" required>
                     <span class="field-hint">Uppercase title inside the golden sparkle badge</span>
                   </div>
                   <div class="form-group">
                     <label for="spotlightTitleInput">Section Headline *</label>
-                    <input type="text" id="spotlightTitleInput" placeholder="e.g. Curated Highlights &amp; Specials" value="Curated Highlights &amp; Specials" required>
+                    <input type="text" id="spotlightTitleInput" placeholder="e.g. Artisanal Video Stories" value="Artisanal Video Stories" required>
                     <span class="field-hint">Main heading next to the sparkle badge</span>
                   </div>
                 </div>
 
                 <div class="form-group">
                   <label for="spotlightSubtitleInput">Section Narrative / Subtitle (Optional)</label>
-                  <textarea id="spotlightSubtitleInput" rows="2" placeholder="Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations."></textarea>
+                  <textarea id="spotlightSubtitleInput" rows="2" placeholder="Handcrafted keepsakes, behind-the-scenes artistry, and unboxing moments curated for memorable celebrations."></textarea>
                 </div>
 
                 <div class="form-grid-2">
                   <div class="form-group">
-                    <label for="spotlightSpeedSelect">Marquee Animation Speed</label>
+                    <label for="spotlightSpeedSelect">Sliding Marquee Speed</label>
                     <select id="spotlightSpeedSelect">
-                      <option value="slow">Slow (50s) — Relaxed &amp; Regal</option>
-                      <option value="normal" selected>Normal (35s) — Smooth &amp; Balanced (Recommended)</option>
-                      <option value="fast">Fast (22s) — Energetic &amp; Dynamic</option>
+                      <option value="slow">Slow (55s) — Regal &amp; Relaxed</option>
+                      <option value="normal" selected>Normal (35s) — Smooth &amp; Elegant (Recommended)</option>
+                      <option value="fast">Fast (22s) — Dynamic &amp; Energetic</option>
                     </select>
                   </div>
                   <div class="form-group form-group-btn">
                     <button type="submit" id="saveSpotlightConfigBtn" class="btn btn-primary btn-full">
-                      <span>💾 Save Spotlight Settings</span>
+                      <span>💾 Save Presentation Settings</span>
                     </button>
                   </div>
                 </div>
@@ -429,47 +438,47 @@
                 <!-- Mini inline top header mirroring storefront -->
                 <div class="sim-belt-top">
                   <div class="sim-pill">
-                    <span class="sim-sparkle">✨</span>
-                    <span id="simPillText">ARTISANAL SPOTLIGHT</span>
+                    <span class="sim-sparkle">🎬</span>
+                    <span id="simPillText">ARTISANAL SPOTLIGHT • REELS</span>
                   </div>
-                  <span class="sim-title" id="simTitleText">Curated Highlights &amp; Specials</span>
+                  <span class="sim-title" id="simTitleText">Artisanal Video Stories</span>
                   <div class="sim-status-hint">
                     <span class="sim-dot"></span>
-                    <span>Live Marquee</span>
+                    <span>Live Reel Track</span>
                   </div>
                 </div>
                 
-                <p class="sim-subtitle" id="simSubtitleText">Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations.</p>
+                <p class="sim-subtitle" id="simSubtitleText">Handcrafted keepsakes, behind-the-scenes artistry, and unboxing moments curated for memorable celebrations.</p>
 
-                <!-- Mini horizontal product cards preview -->
-                <div class="sim-products-track-wrap">
-                  <div class="sim-products-track" id="simProductsTrack">
+                <!-- Mini vertical video stories preview track -->
+                <div class="sim-stories-track-wrap">
+                  <div class="sim-stories-track" id="simStoriesTrack">
                     <!-- Populated dynamically via JS -->
                   </div>
                 </div>
 
                 <div class="sim-footer">
-                  <span class="sim-count-label" id="simCountLabel">0 items spotlighted</span>
-                  <span class="sim-hint">Hover to pause on customer website</span>
+                  <span class="sim-count-label" id="simCountLabel">0 video stories</span>
+                  <span class="sim-hint">Vertical 9:16 reels with sound toggle</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Curated Products Table Section -->
+          <!-- Video Stories Table Section -->
           <div class="spotlight-items-card">
             <div class="spotlight-items-header">
               <div>
-                <h3>Curated Spotlight Products (<span id="spotlightItemsCount">0</span>)</h3>
-                <p>These products rotate in the storefront spotlight belt. Set custom tags (e.g. Curator's Choice, Limited Edition) or remove items anytime.</p>
+                <h3>Curated Video Stories (<span id="storiesCount">0</span>)</h3>
+                <p>Manage, upload, edit, or re-order video stories. Each story features full vertical video playback, audio controls, and an optional 1-click product checkout card.</p>
               </div>
               <div class="spotlight-items-actions">
                 <div class="search-wrap" style="max-width: 280px;">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                  <input type="text" id="spotlightSearchInput" placeholder="Filter spotlight items...">
+                  <input type="text" id="storySearchInput" placeholder="Filter stories by title...">
                 </div>
-                <button type="button" id="openAddSpotlightModalBtn2" class="btn btn-primary btn-sm">
-                  <span>➕ Add Products</span>
+                <button type="button" id="openAddStoryModalBtn2" class="btn btn-primary btn-sm">
+                  <span>➕ Add Video Story</span>
                 </button>
               </div>
             </div>
@@ -478,16 +487,16 @@
               <table class="admin-table spotlight-table">
                 <thead>
                   <tr>
-                    <th class="col-product">Product</th>
-                    <th class="col-category">Category</th>
-                    <th class="col-price">Price</th>
-                    <th class="col-spotlight-badge">Spotlight Custom Badge / Tag</th>
-                    <th class="col-status">Storefront Belt</th>
-                    <th class="col-actions" style="text-align: right;">Actions</th>
+                    <th class="col-video" style="width: 80px;">Video</th>
+                    <th class="col-story-title">Story Title &amp; Badge</th>
+                    <th class="col-caption">Caption / Storyline</th>
+                    <th class="col-linked-prod">Linked Product &amp; CTA</th>
+                    <th class="col-status" style="width: 140px;">Storefront Status</th>
+                    <th class="col-actions" style="text-align: right; width: 150px;">Actions</th>
                   </tr>
                 </thead>
-                <tbody id="spotlightTableBody">
-                  <!-- Injected dynamically -->
+                <tbody id="storiesTableBody">
+                  <!-- Injected dynamically via admin.js -->
                 </tbody>
               </table>
             </div>
@@ -525,12 +534,59 @@
 
         <div class="form-grid-2">
           <div class="form-group">
-            <label for="prodPrice">Price (in ₹) *</label>
+            <label for="prodPrice">Selling / Offer Price (in ₹) *</label>
             <input type="number" id="prodPrice" placeholder="e.g. 2999" min="0" step="1" required>
+            <span class="field-hint" style="display:block; font-size:0.75rem; color:var(--text-light); margin-top:3px;">Final amount charged to customer</span>
           </div>
           <div class="form-group">
             <label for="prodBadge">Promotional Badge (Optional)</label>
             <input type="text" id="prodBadge" placeholder="e.g. Best Seller, Handcrafted, New">
+            <span class="field-hint" style="display:block; font-size:0.75rem; color:var(--text-light); margin-top:3px;">Corner card ribbon (e.g. Best Seller)</span>
+          </div>
+        </div>
+
+        <!-- SPECIAL DISCOUNT & PROMOTION SECTION -->
+        <div class="discount-manager-card">
+          <div class="discount-toggle-header">
+            <label class="toggle-switch-label" for="prodHasDiscount">
+              <input type="checkbox" id="prodHasDiscount">
+              <span class="toggle-switch-slider"></span>
+            </label>
+            <div class="discount-toggle-info">
+              <span class="discount-toggle-title">🏷️ Apply Discount / Promotional Offer</span>
+              <span class="discount-toggle-subtitle">Display a crossed-out original price (MRP) and an eye-catching savings tag</span>
+            </div>
+          </div>
+
+          <div id="discountDetailsContainer" class="discount-fields-body" style="display: none;">
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="prodOriginalPrice">Original / MRP Price (in ₹) *</label>
+                <input type="number" id="prodOriginalPrice" placeholder="e.g. 3499" min="0" step="1">
+                <span class="field-hint" style="display:block; font-size:0.75rem; color:var(--text-light); margin-top:3px;">Higher regular price</span>
+              </div>
+              <div class="form-group">
+                <label for="prodDiscountPercent">Discount Rate (%)</label>
+                <div class="input-with-suffix">
+                  <input type="number" id="prodDiscountPercent" placeholder="e.g. 15" min="1" max="99" step="1">
+                  <span class="input-suffix">% OFF</span>
+                </div>
+                <span class="field-hint" style="display:block; font-size:0.75rem; color:var(--text-light); margin-top:3px;">Auto-computes Selling Price</span>
+              </div>
+              <div class="form-group">
+                <label for="prodDiscountBadge">Custom Discount Tag</label>
+                <input type="text" id="prodDiscountBadge" placeholder="e.g. 15% OFF, Festive Deal">
+                <span class="field-hint" style="display:block; font-size:0.75rem; color:var(--text-light); margin-top:3px;">Defaults to "XX% OFF"</span>
+              </div>
+            </div>
+
+            <!-- Live Calculation & Customer Savings Preview -->
+            <div id="discountLiveSummary" class="discount-live-summary">
+              <div class="discount-summary-pill">
+                <span class="pill-icon">✨</span>
+                <span id="discountSavingsText">Enter an Original Price and Discount to preview customer savings</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -808,35 +864,93 @@
     </div>
   </div>
 
-  <!-- 5. ADD PRODUCTS TO SPOTLIGHT MODAL -->
-  <div id="addSpotlightModal" class="admin-modal">
-    <div class="admin-modal-backdrop" id="addSpotlightModalBackdrop"></div>
-    <div class="admin-modal-dialog" style="max-width: 760px;">
+  <!-- 6. ADD / EDIT ARTISANAL VIDEO STORY MODAL -->
+  <div id="storyModal" class="admin-modal">
+    <div class="admin-modal-backdrop" id="storyModalBackdrop"></div>
+    <div class="admin-modal-dialog" style="max-width: 680px;">
       <div class="modal-top">
         <div>
-          <h3>✨ Add Products to Artisanal Spotlight</h3>
-          <p class="modal-subtitle">Select catalog products to feature in the storefront showcase marquee.</p>
+          <h3 id="storyModalTitle">🎬 Add New Video Story</h3>
+          <p class="modal-subtitle">Upload vertical video reels to inspire customers on your storefront marquee.</p>
         </div>
-        <button id="addSpotlightModalClose" class="modal-close-btn">&times;</button>
+        <button id="storyModalClose" class="modal-close-btn">&times;</button>
       </div>
 
-      <div class="spotlight-picker-toolbar">
-        <div class="search-wrap" style="flex: 1;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input type="text" id="pickerSearchInput" placeholder="Search products by title or category...">
+      <form id="storyForm" class="modal-product-form">
+        <input type="hidden" id="storyId" value="">
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="storyTitleInput">Story Headline / Title *</label>
+            <input type="text" id="storyTitleInput" placeholder="e.g. Royal Velvet &amp; Gold Unboxing" required>
+          </div>
+          <div class="form-group">
+            <label for="storyBadgeInput">Story Badge / Tag *</label>
+            <input type="text" id="storyBadgeInput" placeholder="e.g. UNBOXING REEL, BEHIND THE CRAFT" value="UNBOXING REEL" required>
+          </div>
         </div>
-        <select id="pickerCategorySelect" style="max-width: 220px;">
-          <option value="All">All Categories</option>
-        </select>
-      </div>
 
-      <div class="spotlight-picker-list" id="spotlightPickerList">
-        <!-- Products with 1-click 'Feature' button -->
-      </div>
+        <!-- Video Source Controls -->
+        <div class="form-group">
+          <label>Video Source (Upload or Direct URL) *</label>
+          <div class="media-add-toolbar" style="margin-top: 6px;">
+            <label class="btn-file-upload">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              <span>Upload Video (MP4)</span>
+              <input type="file" id="storyFileInput" accept="video/mp4,video/webm,video/quicktime" style="display: none;">
+            </label>
+            <div class="media-url-input-group" style="flex: 1;">
+              <input type="url" id="storyUrlInput" placeholder="https://... or paste direct video URL" required>
+            </div>
+          </div>
+          <span id="storyUploadProgress" class="field-hint" style="margin-top: 6px; display: block; color: var(--accent-gold);"></span>
+          
+          <!-- Video Preview Tile -->
+          <div id="storyPreviewWrap" style="margin-top: 10px; display: none;">
+            <video id="storyModalPreviewVideo" controls playsinline muted style="max-height: 190px; border-radius: 10px; border: 1px solid var(--card-border); background: #000;"></video>
+          </div>
+        </div>
 
-      <div class="modal-bottom-actions">
-        <button type="button" id="closeSpotlightPickerBtn" class="btn btn-primary">Done</button>
-      </div>
+        <div class="form-group">
+          <label for="storyPosterInput">Cover Poster / Thumbnail URL (Optional)</label>
+          <input type="url" id="storyPosterInput" placeholder="https://images.unsplash.com/... (optional fallback preview)">
+        </div>
+
+        <div class="form-group">
+          <label for="storyCaptionInput">Story Caption / Unboxing Narrative (Optional)</label>
+          <textarea id="storyCaptionInput" rows="2" placeholder="Highlight handcrafted craftsmanship, premium velvet liners, wax seal, or personal gifting message..."></textarea>
+        </div>
+
+        <!-- Attached Product & 1-Click Order CTA -->
+        <div class="spotlight-product-toggle-box" style="margin: 6px 0 18px;">
+          <div class="form-group">
+            <label for="storyProductSelect">Attach Featured Tohfa Creation (Optional)</label>
+            <select id="storyProductSelect">
+              <option value="">-- No Attached Product (General Reel) --</option>
+              <!-- Populated dynamically with store products -->
+            </select>
+            <span class="field-hint">Customers can click "Order This Tohfa" directly from the video card or fullscreen story viewer</span>
+          </div>
+
+          <div class="form-group" style="margin-top: 12px;">
+            <label for="storyCtaInput">Action Button Label</label>
+            <input type="text" id="storyCtaInput" placeholder="Order This Tohfa" value="Order This Tohfa">
+          </div>
+
+          <div class="spotlight-toggle-row" style="margin-top: 14px;">
+            <label class="checkbox-label" for="storyIsActiveInput">
+              <input type="checkbox" id="storyIsActiveInput" checked>
+              <span class="checkbox-title">Active on Storefront Showcase</span>
+            </label>
+            <span class="spotlight-tip">Uncheck to temporarily hide from customers without deleting</span>
+          </div>
+        </div>
+
+        <div class="modal-bottom-actions">
+          <button type="button" id="storyModalCloseBtn" class="btn btn-outline">Cancel</button>
+          <button type="submit" id="saveStoryBtn" class="btn btn-primary">Save Video Story</button>
+        </div>
+      </form>
     </div>
   </div>
 

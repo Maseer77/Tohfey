@@ -16,9 +16,11 @@ import {
   syncCatalogWithServer,
   getHighlightBeltConfig,
   saveHighlightBeltConfig,
-  getHighlightedProducts,
-  toggleProductHighlight,
-  updateProductHighlightBadge
+  getVideoStories,
+  getAllVideoStories,
+  saveVideoStory,
+  deleteVideoStory,
+  toggleVideoStoryStatus
 } from './catalog-data.js';
 
 import {
@@ -39,6 +41,7 @@ import {
   ORDER_STATUSES,
   getStatusInfo,
   syncOrdersWithServer,
+  forceRefreshOrdersFromCloud,
   setupOrderRealtimeListener,
   startOrdersAutoSync,
   stopOrdersAutoSync
@@ -99,6 +102,15 @@ const prodPrice = document.getElementById('prodPrice');
 const prodBadge = document.getElementById('prodBadge');
 const prodDesc = document.getElementById('prodDesc');
 
+// DOM Elements - Product Discounts & Promotional Offers
+const prodHasDiscount = document.getElementById('prodHasDiscount');
+const prodOriginalPrice = document.getElementById('prodOriginalPrice');
+const prodDiscountPercent = document.getElementById('prodDiscountPercent');
+const prodDiscountBadge = document.getElementById('prodDiscountBadge');
+const discountDetailsContainer = document.getElementById('discountDetailsContainer');
+const discountSavingsText = document.getElementById('discountSavingsText');
+const adminDiscountFilter = document.getElementById('adminDiscountFilter');
+
 // DOM Elements - Media Manager
 const mediaItemsGrid = document.getElementById('mediaItemsGrid');
 const currentMediaCount = document.getElementById('currentMediaCount');
@@ -107,7 +119,7 @@ const mediaTypeSelect = document.getElementById('mediaTypeSelect');
 const mediaUrlInput = document.getElementById('mediaUrlInput');
 const addMediaUrlBtn = document.getElementById('addMediaUrlBtn');
 
-// DOM Elements - Artisanal Spotlight Management
+// DOM Elements - Artisanal Video Stories Management
 const statSpotlightCount = document.getElementById('statSpotlightCount');
 const spotlightCountBadge = document.getElementById('spotlightCountBadge');
 const statCardSpotlight = document.getElementById('statCardSpotlight');
@@ -124,20 +136,35 @@ const previewSpeedBadge = document.getElementById('previewSpeedBadge');
 const simPillText = document.getElementById('simPillText');
 const simTitleText = document.getElementById('simTitleText');
 const simSubtitleText = document.getElementById('simSubtitleText');
-const simProductsTrack = document.getElementById('simProductsTrack');
+const simStoriesTrack = document.getElementById('simStoriesTrack');
 const simCountLabel = document.getElementById('simCountLabel');
-const spotlightItemsCount = document.getElementById('spotlightItemsCount');
-const spotlightSearchInput = document.getElementById('spotlightSearchInput');
-const spotlightTableBody = document.getElementById('spotlightTableBody');
-const openAddSpotlightModalBtn = document.getElementById('openAddSpotlightModalBtn');
-const openAddSpotlightModalBtn2 = document.getElementById('openAddSpotlightModalBtn2');
-const addSpotlightModal = document.getElementById('addSpotlightModal');
-const addSpotlightModalBackdrop = document.getElementById('addSpotlightModalBackdrop');
-const addSpotlightModalClose = document.getElementById('addSpotlightModalClose');
-const closeSpotlightPickerBtn = document.getElementById('closeSpotlightPickerBtn');
-const pickerSearchInput = document.getElementById('pickerSearchInput');
-const pickerCategorySelect = document.getElementById('pickerCategorySelect');
-const spotlightPickerList = document.getElementById('spotlightPickerList');
+const storiesCount = document.getElementById('storiesCount');
+const storySearchInput = document.getElementById('storySearchInput');
+const storiesTableBody = document.getElementById('storiesTableBody');
+const openAddStoryModalBtn = document.getElementById('openAddStoryModalBtn');
+const openAddStoryModalBtn2 = document.getElementById('openAddStoryModalBtn2');
+
+// Story Modal Elements
+const storyModal = document.getElementById('storyModal');
+const storyModalBackdrop = document.getElementById('storyModalBackdrop');
+const storyModalClose = document.getElementById('storyModalClose');
+const storyModalCloseBtn = document.getElementById('storyModalCloseBtn');
+const storyForm = document.getElementById('storyForm');
+const storyModalTitle = document.getElementById('storyModalTitle');
+const storyIdInput = document.getElementById('storyId');
+const storyTitleInput = document.getElementById('storyTitleInput');
+const storyBadgeInput = document.getElementById('storyBadgeInput');
+const storyFileInput = document.getElementById('storyFileInput');
+const storyUrlInput = document.getElementById('storyUrlInput');
+const storyUploadProgress = document.getElementById('storyUploadProgress');
+const storyPreviewWrap = document.getElementById('storyPreviewWrap');
+const storyModalPreviewVideo = document.getElementById('storyModalPreviewVideo');
+const storyPosterInput = document.getElementById('storyPosterInput');
+const storyCaptionInput = document.getElementById('storyCaptionInput');
+const storyProductSelect = document.getElementById('storyProductSelect');
+const storyCtaInput = document.getElementById('storyCtaInput');
+const storyIsActiveInput = document.getElementById('storyIsActiveInput');
+const saveStoryBtn = document.getElementById('saveStoryBtn');
 const prodIsHighlighted = document.getElementById('prodIsHighlighted');
 const prodHighlightBadge = document.getElementById('prodHighlightBadge');
 const prodHighlightBadgeGroup = document.getElementById('prodHighlightBadgeGroup');
@@ -219,13 +246,14 @@ if (loginForm) {
     }
 
     let authenticated = false;
+    const targetEmail = id.includes('@') ? id : VALID_BUSINESS_ID;
 
     // 1. Authenticate with Supabase Auth (Production Cloud Accounts)
     try {
       const supabase = getSupabase();
-      if (supabase && id.includes('@')) {
+      if (supabase) {
         const { error: authErr } = await supabase.auth.signInWithPassword({
-          email: id,
+          email: targetEmail,
           password: pwd
         });
         if (!authErr) {
@@ -239,9 +267,18 @@ if (loginForm) {
       console.warn('Supabase auth attempt error:', err);
     }
 
-    // 2. Fallback to authorized admin credentials
+    // 2. Fallback to authorized admin credentials (and ensure Supabase session is established)
     if (!authenticated && (id === VALID_BUSINESS_ID.toLowerCase() || id === 'tohfey_admin') && pwd === VALID_PASSWORD) {
       authenticated = true;
+      try {
+        const supabase = getSupabase();
+        if (supabase) {
+          await supabase.auth.signInWithPassword({
+            email: VALID_BUSINESS_ID,
+            password: VALID_PASSWORD
+          }).catch(() => {});
+        }
+      } catch (_) {}
     }
 
     if (authenticated) {
@@ -388,6 +425,7 @@ function renderProductsTable() {
   const products = getProducts();
   const searchQuery = (adminSearchInput ? adminSearchInput.value.trim().toLowerCase() : '');
   const catFilter = (adminCategorySelect ? adminCategorySelect.value : 'All');
+  const discountFilter = (adminDiscountFilter ? adminDiscountFilter.value : 'All');
 
   const filtered = products.filter(p => {
     const matchesSearch = !searchQuery || 
@@ -398,13 +436,18 @@ function renderProductsTable() {
     const matchesCat = catFilter === 'All' || 
       (p.category && p.category.toLowerCase() === catFilter.toLowerCase());
 
-    return matchesSearch && matchesCat;
+    const hasDiscount = p.original_price && Number(p.original_price) > Number(p.price);
+    const matchesDiscount = discountFilter === 'All' ||
+      (discountFilter === 'Discounted' && hasDiscount) ||
+      (discountFilter === 'Regular' && !hasDiscount);
+
+    return matchesSearch && matchesCat && matchesDiscount;
   });
 
   if (filtered.length === 0) {
     adminProductsTableBody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; padding: 40px; color: var(--text-light);">
+        <td colspan="7" style="text-align: center; padding: 40px; color: var(--text-light);">
           No products found matching your search.
         </td>
       </tr>
@@ -421,6 +464,22 @@ function renderProductsTable() {
     const videoCount = prod.media ? prod.media.filter(m => m.type === 'video').length : 0;
     const imageCount = mediaCount - videoCount;
 
+    const hasDiscount = prod.original_price && Number(prod.original_price) > Number(prod.price);
+    const discountPercent = prod.discount_percent || (hasDiscount ? Math.round(((prod.original_price - prod.price) / prod.original_price) * 100) : 0);
+    const discountBadge = prod.discount_badge || (discountPercent ? `${discountPercent}% OFF` : 'Offer');
+
+    const priceCellHtml = hasDiscount ? `
+      <div class="table-price-wrap">
+        <span class="table-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
+        <div class="table-price-sub">
+          <del class="table-original-price">₹${Number(prod.original_price).toLocaleString('en-IN')}</del>
+          <span class="table-discount-pill">${discountBadge}</span>
+        </div>
+      </div>
+    ` : `
+      <span class="table-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
+    `;
+
     return `
       <tr>
         <td>
@@ -436,7 +495,7 @@ function renderProductsTable() {
           <span style="font-weight: 500;">${prod.category || '—'}</span>
         </td>
         <td>
-          <span class="table-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
+          ${priceCellHtml}
         </td>
         <td>
           <div class="table-media-pills">
@@ -501,6 +560,9 @@ if (adminSearchInput) {
 }
 if (adminCategorySelect) {
   adminCategorySelect.addEventListener('change', renderProductsTable);
+}
+if (adminDiscountFilter) {
+  adminDiscountFilter.addEventListener('change', renderProductsTable);
 }
 
 // --------------------------------------------------------------------------
@@ -583,6 +645,83 @@ if (addCategoryForm) {
 // --------------------------------------------------------------------------
 // 6. Product Modal & Multi-Media Manager
 // --------------------------------------------------------------------------
+// 6. Product Modal & Multi-Media Manager & Discount Engine
+// --------------------------------------------------------------------------
+function updateDiscountLivePreview(source = 'general') {
+  if (!prodHasDiscount || !prodHasDiscount.checked) {
+    if (discountDetailsContainer) discountDetailsContainer.style.display = 'none';
+    return;
+  }
+  if (discountDetailsContainer) discountDetailsContainer.style.display = 'block';
+
+  const origPrice = parseFloat(prodOriginalPrice ? prodOriginalPrice.value : 0) || 0;
+  const currentPrice = parseFloat(prodPrice ? prodPrice.value : 0) || 0;
+  const discountRate = parseInt(prodDiscountPercent ? prodDiscountPercent.value : 0, 10) || 0;
+
+  if (source === 'percent' && origPrice > 0 && discountRate > 0) {
+    const calculatedPrice = Math.max(0, Math.round(origPrice * (1 - discountRate / 100)));
+    if (prodPrice) prodPrice.value = calculatedPrice;
+  } else if (source === 'price' && origPrice > 0 && currentPrice > 0 && origPrice > currentPrice) {
+    const rate = Math.round(((origPrice - currentPrice) / origPrice) * 100);
+    if (prodDiscountPercent) prodDiscountPercent.value = rate;
+  } else if (source === 'original' && origPrice > 0) {
+    if (discountRate > 0) {
+      const calculatedPrice = Math.max(0, Math.round(origPrice * (1 - discountRate / 100)));
+      if (prodPrice) prodPrice.value = calculatedPrice;
+    } else if (currentPrice > 0 && origPrice > currentPrice) {
+      const rate = Math.round(((origPrice - currentPrice) / origPrice) * 100);
+      if (prodDiscountPercent) prodDiscountPercent.value = rate;
+    }
+  }
+
+  // Update live preview message
+  const finalOrig = parseFloat(prodOriginalPrice ? prodOriginalPrice.value : 0) || 0;
+  const finalSale = parseFloat(prodPrice ? prodPrice.value : 0) || 0;
+
+  if (discountSavingsText) {
+    if (finalOrig > 0 && finalSale > 0 && finalOrig > finalSale) {
+      const savedAmount = finalOrig - finalSale;
+      const rate = Math.round((savedAmount / finalOrig) * 100);
+      discountSavingsText.innerHTML = `🎉 Customer pays <strong>₹${finalSale.toLocaleString('en-IN')}</strong> • Saves <strong>₹${savedAmount.toLocaleString('en-IN')}</strong> (${rate}% OFF)`;
+    } else if (finalOrig > 0 && finalSale >= finalOrig) {
+      discountSavingsText.innerHTML = `<span style="color: #CF5C5C; font-weight: 600;">⚠️ Selling Price (₹${finalSale}) must be less than Original MRP (₹${finalOrig})</span>`;
+    } else {
+      discountSavingsText.textContent = 'Enter an Original Price and Discount to preview customer savings';
+    }
+  }
+}
+
+// Attach Discount Calculation Listeners
+if (prodHasDiscount) {
+  prodHasDiscount.addEventListener('change', () => {
+    if (prodHasDiscount.checked) {
+      if (discountDetailsContainer) discountDetailsContainer.style.display = 'block';
+      if ((!prodOriginalPrice || !prodOriginalPrice.value) && prodPrice && prodPrice.value) {
+        const cur = parseFloat(prodPrice.value) || 0;
+        if (cur > 0 && prodOriginalPrice) {
+          prodOriginalPrice.value = Math.round(cur * 1.2);
+        }
+      }
+      updateDiscountLivePreview('original');
+    } else {
+      if (discountDetailsContainer) discountDetailsContainer.style.display = 'none';
+    }
+  });
+}
+if (prodOriginalPrice) {
+  prodOriginalPrice.addEventListener('input', () => updateDiscountLivePreview('original'));
+}
+if (prodDiscountPercent) {
+  prodDiscountPercent.addEventListener('input', () => updateDiscountLivePreview('percent'));
+}
+if (prodPrice) {
+  prodPrice.addEventListener('input', () => {
+    if (prodHasDiscount && prodHasDiscount.checked) {
+      updateDiscountLivePreview('price');
+    }
+  });
+}
+
 function openNewProductModal() {
   productModalTitle.textContent = 'Add New Product';
   editProductId.value = '';
@@ -591,6 +730,13 @@ function openNewProductModal() {
   prodBadge.value = '';
   prodDesc.value = '';
   
+  if (prodHasDiscount) prodHasDiscount.checked = false;
+  if (prodOriginalPrice) prodOriginalPrice.value = '';
+  if (prodDiscountPercent) prodDiscountPercent.value = '';
+  if (prodDiscountBadge) prodDiscountBadge.value = '';
+  if (discountDetailsContainer) discountDetailsContainer.style.display = 'none';
+  if (discountSavingsText) discountSavingsText.textContent = 'Enter an Original Price and Discount to preview customer savings';
+
   if (prodIsHighlighted) prodIsHighlighted.checked = false;
   if (prodHighlightBadge) prodHighlightBadge.value = '';
   if (prodHighlightBadgeGroup) prodHighlightBadgeGroup.style.display = 'none';
@@ -614,6 +760,16 @@ function openEditProductModal(productId) {
   prodPrice.value = prod.price;
   prodBadge.value = prod.badge || '';
   prodDesc.value = prod.description || '';
+
+  const hasDiscount = !!(prod.original_price && Number(prod.original_price) > Number(prod.price));
+  if (prodHasDiscount) prodHasDiscount.checked = hasDiscount;
+  if (prodOriginalPrice) prodOriginalPrice.value = prod.original_price || '';
+  if (prodDiscountPercent) {
+    prodDiscountPercent.value = prod.discount_percent || (hasDiscount ? Math.round(((prod.original_price - prod.price) / prod.original_price) * 100) : '');
+  }
+  if (prodDiscountBadge) prodDiscountBadge.value = prod.discount_badge || '';
+  if (discountDetailsContainer) discountDetailsContainer.style.display = hasDiscount ? 'block' : 'none';
+  updateDiscountLivePreview();
 
   if (prodIsHighlighted) {
     prodIsHighlighted.checked = !!prod.is_highlighted;
@@ -794,6 +950,29 @@ if (productForm) {
     const badge = prodBadge.value.trim();
     const description = prodDesc.value.trim();
 
+    // Discount Processing
+    const hasDiscount = prodHasDiscount && prodHasDiscount.checked;
+    let originalPrice = null;
+    let discountPercent = null;
+    let discountBadge = '';
+
+    if (hasDiscount) {
+      originalPrice = prodOriginalPrice && prodOriginalPrice.value ? parseFloat(prodOriginalPrice.value) || null : null;
+      if (originalPrice && originalPrice <= price) {
+        alert(`Original MRP (₹${originalPrice}) must be greater than the discounted Selling Price (₹${price}).`);
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = prevText;
+        }
+        return;
+      }
+      discountPercent = prodDiscountPercent && prodDiscountPercent.value ? parseInt(prodDiscountPercent.value, 10) || null : null;
+      if (!discountPercent && originalPrice && originalPrice > price) {
+        discountPercent = Math.round(((originalPrice - price) / originalPrice) * 100);
+      }
+      discountBadge = prodDiscountBadge ? prodDiscountBadge.value.trim() : (discountPercent ? `${discountPercent}% OFF` : '');
+    }
+
     // Ensure at least one media image
     if (workingMediaList.length === 0) {
       workingMediaList.push({
@@ -808,6 +987,9 @@ if (productForm) {
       name,
       category,
       price,
+      original_price: originalPrice,
+      discount_percent: discountPercent,
+      discount_badge: discountBadge,
       badge,
       description,
       media: workingMediaList,
@@ -879,16 +1061,16 @@ function initSpotlightManager() {
       saveSpotlightConfigBtn.innerHTML = '<span>⏳ Saving Settings...</span>';
 
       const enabled = spotlightEnabledToggle ? spotlightEnabledToggle.checked : true;
-      const badge = spotlightBadgeInput ? spotlightBadgeInput.value.trim() : 'ARTISANAL SPOTLIGHT';
-      const title = spotlightTitleInput ? spotlightTitleInput.value.trim() : 'Curated Highlights & Specials';
+      const badge = spotlightBadgeInput ? spotlightBadgeInput.value.trim() : 'ARTISANAL SPOTLIGHT • REELS';
+      const title = spotlightTitleInput ? spotlightTitleInput.value.trim() : 'Artisanal Video Stories';
       const subtitle = spotlightSubtitleInput ? spotlightSubtitleInput.value.trim() : '';
       const speed = spotlightSpeedSelect ? spotlightSpeedSelect.value : 'normal';
 
       try {
         await saveHighlightBeltConfig({
           enabled,
-          badge: badge || 'ARTISANAL SPOTLIGHT',
-          title: title || 'Curated Highlights & Specials',
+          badge: badge || 'ARTISANAL SPOTLIGHT • REELS',
+          title: title || 'Artisanal Video Stories',
           subtitle,
           speed
         });
@@ -911,9 +1093,12 @@ function initSpotlightManager() {
     });
   }
 
-  // Spotlight search filter
-  if (spotlightSearchInput) {
-    spotlightSearchInput.addEventListener('input', renderSpotlightTable);
+  // Story search filter
+  if (storySearchInput) {
+    storySearchInput.addEventListener('input', () => {
+      const stories = getAllVideoStories();
+      renderStoriesTable(stories);
+    });
   }
 
   // Quick stat card click to switch to tab
@@ -924,24 +1109,141 @@ function initSpotlightManager() {
     });
   }
 
-  // Modal Open / Close
-  const openPicker = () => openAddSpotlightModal();
-  if (openAddSpotlightModalBtn) openAddSpotlightModalBtn.addEventListener('click', openPicker);
-  if (openAddSpotlightModalBtn2) openAddSpotlightModalBtn2.addEventListener('click', openPicker);
-  if (addSpotlightModalClose) addSpotlightModalClose.addEventListener('click', closeAddSpotlightModal);
-  if (closeSpotlightPickerBtn) closeSpotlightPickerBtn.addEventListener('click', closeAddSpotlightModal);
-  if (addSpotlightModalBackdrop) addSpotlightModalBackdrop.addEventListener('click', closeAddSpotlightModal);
+  // Add Video Story Modal Triggers
+  if (openAddStoryModalBtn) openAddStoryModalBtn.addEventListener('click', () => openStoryModal());
+  if (openAddStoryModalBtn2) openAddStoryModalBtn2.addEventListener('click', () => openStoryModal());
+  if (storyModalClose) storyModalClose.addEventListener('click', closeStoryModal);
+  if (storyModalCloseBtn) storyModalCloseBtn.addEventListener('click', closeStoryModal);
+  if (storyModalBackdrop) storyModalBackdrop.addEventListener('click', closeStoryModal);
 
-  // Picker search & category filter
-  if (pickerSearchInput) pickerSearchInput.addEventListener('input', renderSpotlightPicker);
-  if (pickerCategorySelect) pickerCategorySelect.addEventListener('change', renderSpotlightPicker);
+  // Video File Upload Handling
+  if (storyFileInput) {
+    storyFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('video/')) {
+        alert('Please select a valid video file (MP4, WebM).');
+        storyFileInput.value = '';
+        return;
+      }
+
+      if (storyUploadProgress) {
+        storyUploadProgress.textContent = `⏳ Uploading "${file.name}"... Please wait.`;
+      }
+
+      try {
+        const uploadResult = await uploadMediaToServer(file);
+        if (uploadResult && uploadResult.url) {
+          if (storyUrlInput) {
+            storyUrlInput.value = uploadResult.url;
+            storyUrlInput.dispatchEvent(new Event('input'));
+          }
+          if (storyUploadProgress) {
+            storyUploadProgress.textContent = `✅ Video uploaded successfully!`;
+            setTimeout(() => {
+              storyUploadProgress.textContent = '';
+            }, 3000);
+          }
+        }
+      } catch (err) {
+        console.error('Video upload failed:', err);
+        if (storyUploadProgress) {
+          storyUploadProgress.textContent = `❌ Upload error: ${err.message}`;
+        }
+      }
+    });
+  }
+
+  // Video URL input preview listener
+  if (storyUrlInput) {
+    const handleUrlChange = () => {
+      const url = storyUrlInput.value.trim();
+      if (url && storyPreviewWrap && storyModalPreviewVideo) {
+        storyModalPreviewVideo.src = url;
+        storyPreviewWrap.style.display = 'block';
+      } else if (storyPreviewWrap) {
+        storyPreviewWrap.style.display = 'none';
+        if (storyModalPreviewVideo) storyModalPreviewVideo.src = '';
+      }
+    };
+    storyUrlInput.addEventListener('input', handleUrlChange);
+    storyUrlInput.addEventListener('change', handleUrlChange);
+  }
+
+  // Story Form Submission
+  if (storyForm) {
+    storyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!saveStoryBtn) return;
+
+      const title = storyTitleInput ? storyTitleInput.value.trim() : '';
+      const videoUrl = storyUrlInput ? storyUrlInput.value.trim() : '';
+
+      if (!title || !videoUrl) {
+        alert('Please provide both a story title and video URL or file.');
+        return;
+      }
+
+      const prevBtnText = saveStoryBtn.innerHTML;
+      saveStoryBtn.disabled = true;
+      saveStoryBtn.innerHTML = '<span>⏳ Saving Story...</span>';
+
+      const storyId = storyIdInput ? storyIdInput.value.trim() : '';
+      const badge = storyBadgeInput ? storyBadgeInput.value.trim() : 'UNBOXING REEL';
+      const posterUrl = storyPosterInput ? storyPosterInput.value.trim() : '';
+      const caption = storyCaptionInput ? storyCaptionInput.value.trim() : '';
+      const ctaText = storyCtaInput ? storyCtaInput.value.trim() : 'Order This Tohfa';
+      const isActive = storyIsActiveInput ? storyIsActiveInput.checked : true;
+
+      // Extract selected product details if any
+      let productId = '';
+      let productName = '';
+      let productPrice = null;
+
+      if (storyProductSelect && storyProductSelect.value) {
+        productId = storyProductSelect.value;
+        const selectedOpt = storyProductSelect.options[storyProductSelect.selectedIndex];
+        if (selectedOpt) {
+          productName = selectedOpt.getAttribute('data-name') || selectedOpt.textContent;
+          const rawPrice = selectedOpt.getAttribute('data-price');
+          if (rawPrice) productPrice = Number(rawPrice);
+        }
+      }
+
+      try {
+        await saveVideoStory({
+          id: storyId || undefined,
+          title,
+          badge,
+          video_url: videoUrl,
+          poster_url: posterUrl,
+          caption,
+          product_id: productId,
+          product_name: productName,
+          product_price: productPrice,
+          cta_text: ctaText,
+          is_active: isActive
+        });
+
+        closeStoryModal();
+        refreshAllData();
+      } catch (err) {
+        console.error('Failed to save story:', err);
+        alert('Error saving story: ' + err.message);
+      } finally {
+        saveStoryBtn.disabled = false;
+        saveStoryBtn.innerHTML = prevBtnText;
+      }
+    });
+  }
 }
 
 function populateSpotlightConfigForm() {
   const config = getHighlightBeltConfig();
   if (spotlightEnabledToggle) spotlightEnabledToggle.checked = config.enabled !== false;
-  if (spotlightBadgeInput) spotlightBadgeInput.value = config.badge || 'ARTISANAL SPOTLIGHT';
-  if (spotlightTitleInput) spotlightTitleInput.value = config.title || 'Curated Highlights & Specials';
+  if (spotlightBadgeInput) spotlightBadgeInput.value = config.badge || 'ARTISANAL SPOTLIGHT • REELS';
+  if (spotlightTitleInput) spotlightTitleInput.value = config.title || 'Artisanal Video Stories';
   if (spotlightSubtitleInput) spotlightSubtitleInput.value = config.subtitle || '';
   if (spotlightSpeedSelect) spotlightSpeedSelect.value = config.speed || 'normal';
 
@@ -950,9 +1252,9 @@ function populateSpotlightConfigForm() {
 
 function updateSpotlightSimulator() {
   const isEnabled = spotlightEnabledToggle ? spotlightEnabledToggle.checked : true;
-  const badgeVal = (spotlightBadgeInput && spotlightBadgeInput.value.trim()) || 'ARTISANAL SPOTLIGHT';
-  const titleVal = (spotlightTitleInput && spotlightTitleInput.value.trim()) || 'Curated Highlights & Specials';
-  const subtitleVal = (spotlightSubtitleInput && spotlightSubtitleInput.value.trim()) || 'Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations.';
+  const badgeVal = (spotlightBadgeInput && spotlightBadgeInput.value.trim()) || 'ARTISANAL SPOTLIGHT • REELS';
+  const titleVal = (spotlightTitleInput && spotlightTitleInput.value.trim()) || 'Artisanal Video Stories';
+  const subtitleVal = (spotlightSubtitleInput && spotlightSubtitleInput.value.trim()) || 'Handcrafted keepsakes, behind-the-scenes artistry, and unboxing moments curated for memorable celebrations.';
   const speedVal = spotlightSpeedSelect ? spotlightSpeedSelect.value : 'normal';
 
   if (simPillText) simPillText.textContent = badgeVal;
@@ -960,7 +1262,7 @@ function updateSpotlightSimulator() {
   if (simSubtitleText) simSubtitleText.textContent = subtitleVal;
 
   let speedText = 'Speed: 35s';
-  if (speedVal === 'slow') speedText = 'Speed: 50s (Regal)';
+  if (speedVal === 'slow') speedText = 'Speed: 55s (Regal)';
   else if (speedVal === 'fast') speedText = 'Speed: 22s (Dynamic)';
   if (previewSpeedBadge) previewSpeedBadge.textContent = speedText;
 
@@ -981,74 +1283,71 @@ function updateSpotlightSimulator() {
 }
 
 function renderSpotlightSection() {
-  const products = getProducts();
-  const highlighted = products.filter(p => p.is_highlighted === true);
+  const stories = getAllVideoStories();
+  const activeStories = stories.filter(s => s.is_active !== false);
 
-  if (statSpotlightCount) statSpotlightCount.textContent = highlighted.length;
-  if (spotlightCountBadge) spotlightCountBadge.textContent = highlighted.length;
-  if (spotlightItemsCount) spotlightItemsCount.textContent = highlighted.length;
-  if (simCountLabel) simCountLabel.textContent = `${highlighted.length} products active in loop`;
+  if (statSpotlightCount) statSpotlightCount.textContent = activeStories.length;
+  if (spotlightCountBadge) spotlightCountBadge.textContent = stories.length;
+  if (storiesCount) storiesCount.textContent = stories.length;
+  if (simCountLabel) simCountLabel.textContent = `${activeStories.length} active reels`;
 
-  renderSpotlightSimulatorTrack(highlighted);
-  renderSpotlightTable();
+  renderSpotlightSimulatorTrack(stories);
+  renderStoriesTable(stories);
 }
 
-function renderSpotlightSimulatorTrack(highlighted) {
-  if (!simProductsTrack) return;
+function renderSpotlightSimulatorTrack(stories) {
+  if (!simStoriesTrack) return;
 
-  if (!highlighted || highlighted.length === 0) {
-    simProductsTrack.innerHTML = `
-      <div style="font-size: 0.78rem; color: rgba(255,255,255,0.45); padding: 18px 0; text-align: center; width: 100%;">
-        No products in spotlight yet. Click "+ Add Products to Spotlight" below to feature your artisanal creations!
+  if (!stories || stories.length === 0) {
+    simStoriesTrack.innerHTML = `
+      <div style="font-size: 0.78rem; color: rgba(255,255,255,0.45); padding: 24px 0; text-align: center; width: 100%;">
+        No video stories created yet. Click "+ Add New Video Story" to upload vertical reels!
       </div>
     `;
     return;
   }
 
-  simProductsTrack.innerHTML = highlighted.map(prod => {
-    const firstMedia = prod.media && prod.media[0] 
-      ? prod.media[0].url 
-      : 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=200&q=80';
-    const badge = prod.highlight_badge || prod.badge || "Curator's Pick";
-
+  simStoriesTrack.innerHTML = stories.map(story => {
     return `
-      <div class="sim-chip-card">
-        <img src="${firstMedia}" alt="${prod.name}" class="sim-chip-thumb" />
-        <span class="sim-chip-badge">${badge}</span>
-        <span class="sim-chip-name" title="${prod.name}">${prod.name}</span>
-        <span class="sim-chip-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
+      <div class="sim-story-card" style="${story.is_active === false ? 'opacity: 0.45;' : ''}">
+        <video class="sim-story-card-video" src="${story.video_url}" muted loop playsinline poster="${story.poster_url || ''}"></video>
+        <div class="sim-story-card-overlay"></div>
+        <span class="sim-story-badge">${escapeHtml(story.badge || 'REEL')}</span>
+        <div class="sim-story-bottom">
+          <span class="sim-story-title" title="${escapeHtml(story.title)}">${escapeHtml(story.title)}</span>
+          ${story.product_name ? `<span class="sim-story-prod">🎁 ${escapeHtml(story.product_name)}</span>` : ''}
+        </div>
       </div>
     `;
   }).join('');
 }
 
-function renderSpotlightTable() {
-  if (!spotlightTableBody) return;
+function renderStoriesTable(stories) {
+  if (!storiesTableBody) return;
 
-  const products = getProducts();
-  const highlighted = products.filter(p => p.is_highlighted === true);
-  const query = (spotlightSearchInput ? spotlightSearchInput.value.trim().toLowerCase() : '');
+  const query = (storySearchInput ? storySearchInput.value.trim().toLowerCase() : '');
 
-  const filtered = highlighted.filter(p => {
+  const filtered = stories.filter(s => {
     if (!query) return true;
-    return p.name.toLowerCase().includes(query) || 
-      (p.category && p.category.toLowerCase().includes(query)) ||
-      (p.highlight_badge && p.highlight_badge.toLowerCase().includes(query));
+    return s.title.toLowerCase().includes(query) ||
+           (s.badge && s.badge.toLowerCase().includes(query)) ||
+           (s.caption && s.caption.toLowerCase().includes(query)) ||
+           (s.product_name && s.product_name.toLowerCase().includes(query));
   });
 
   if (filtered.length === 0) {
-    spotlightTableBody.innerHTML = `
+    storiesTableBody.innerHTML = `
       <tr>
         <td colspan="6" style="text-align: center; padding: 48px 24px; color: var(--text-light);">
-          <div style="font-size: 2.2rem; margin-bottom: 8px;">✨</div>
+          <div style="font-size: 2.2rem; margin-bottom: 8px;">🎬</div>
           <p style="font-weight: 600; font-size: 1rem; color: #1A1310; margin-bottom: 6px;">
-            ${highlighted.length === 0 ? 'No products currently featured in the Spotlight belt.' : 'No spotlight products match your filter.'}
+            ${stories.length === 0 ? 'No video stories uploaded yet.' : 'No video stories match your filter.'}
           </p>
           <p style="font-size: 0.85rem; margin-bottom: 16px;">
-            ${highlighted.length === 0 ? 'Handpick bespoke gifts, everlasting bouquets, or luxury hampers to display in the animated storefront showcase.' : 'Try adjusting your search query or add more products.'}
+            ${stories.length === 0 ? 'Upload vertical artisanal reels and unboxing videos to captivate your storefront visitors.' : 'Try adjusting your search filter.'}
           </p>
-          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('openAddSpotlightModalBtn').click()">
-            <span>➕ Feature Products from Catalog</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('openAddStoryModalBtn').click()">
+            <span>➕ Upload First Video Story</span>
           </button>
         </td>
       </tr>
@@ -1056,175 +1355,167 @@ function renderSpotlightTable() {
     return;
   }
 
-  spotlightTableBody.innerHTML = filtered.map(prod => {
-    const firstMedia = prod.media && prod.media[0] 
-      ? prod.media[0].url 
-      : 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=200&q=80';
-    const currentBadge = prod.highlight_badge || prod.badge || "Curator's Choice";
+  storiesTableBody.innerHTML = filtered.map(story => {
+    const isActive = story.is_active !== false;
+    let formattedPrice = '';
+    if (story.product_price) {
+      formattedPrice = `₹${Number(story.product_price).toLocaleString('en-IN')}`;
+    }
 
     return `
       <tr>
         <td>
-          <div class="table-product-cell">
-            <img src="${firstMedia}" alt="${prod.name}" class="table-product-thumb" />
-            <div class="table-product-info">
-              <span class="table-product-title" title="${prod.name}">${prod.name}</span>
-              <span class="table-product-desc-snippet" title="${prod.description || ''}">${prod.description || ''}</span>
+          <div class="story-thumb-cell" title="Click to edit story">
+            <video class="story-thumb-video" src="${story.video_url}" poster="${story.poster_url || ''}" muted playsinline></video>
+            <div class="story-thumb-play-icon">▶</div>
+          </div>
+        </td>
+        <td>
+          <div class="story-title-wrap">
+            <span class="story-table-title">${escapeHtml(story.title)}</span>
+            <span class="story-table-badge">${escapeHtml(story.badge || 'EXCLUSIVE REEL')}</span>
+          </div>
+        </td>
+        <td>
+          <p class="story-table-caption">${escapeHtml(story.caption || '—')}</p>
+        </td>
+        <td>
+          ${(story.product_name || story.product_id) ? `
+            <div class="story-linked-prod-pill">
+              <span style="font-size: 1.1rem;">🎁</span>
+              <div class="story-linked-prod-info">
+                <span class="story-linked-prod-name">${escapeHtml(story.product_name || 'Attached Tohfa')}</span>
+                ${formattedPrice ? `<span class="story-linked-prod-price">${formattedPrice}</span>` : ''}
+              </div>
             </div>
-          </div>
+          ` : `
+            <span class="story-no-product">No product attached</span>
+          `}
         </td>
         <td>
-          <span style="font-weight: 500;">${prod.category || '—'}</span>
+          <label class="switch" style="transform: scale(0.85); transform-origin: left center;" title="${isActive ? 'Active on storefront' : 'Paused on storefront'}">
+            <input type="checkbox" class="story-status-checkbox" data-story-id="${story.id}" ${isActive ? 'checked' : ''}>
+            <span class="slider round"></span>
+          </label>
+          <span style="font-size: 0.75rem; color: ${isActive ? '#389e0d' : '#8c8c8c'}; font-weight: 600; margin-left: 6px;">
+            ${isActive ? 'Active' : 'Paused'}
+          </span>
         </td>
         <td>
-          <span class="table-price">₹${Number(prod.price).toLocaleString('en-IN')}</span>
-        </td>
-        <td>
-          <div class="spotlight-badge-input-wrap">
-            <input type="text" class="spotlight-badge-input" data-badge-id="${prod.id}" value="${currentBadge}" placeholder="e.g. Curator's Choice" />
-            <button type="button" class="btn-save-badge" data-save-badge-id="${prod.id}" title="Save custom badge">Save</button>
-          </div>
-        </td>
-        <td>
-          <span class="spotlight-active-badge">✨ Live on Marquee</span>
-        </td>
-        <td>
-          <div class="table-actions" style="justify-content: flex-end;">
-            <button class="btn-action-edit" data-edit-spotlight-id="${prod.id}">Edit</button>
-            <button class="btn-spotlight-remove" data-remove-spotlight-id="${prod.id}">Remove</button>
+          <div class="story-actions-group">
+            <button type="button" class="btn-edit-story" data-edit-story-id="${story.id}" title="Edit story">
+              <span>✏️ Edit</span>
+            </button>
+            <button type="button" class="btn-delete-story" data-delete-story-id="${story.id}" title="Delete story">
+              <span>🗑️</span>
+            </button>
           </div>
         </td>
       </tr>
     `;
   }).join('');
 
-  // Wire up Save Badge buttons
-  spotlightTableBody.querySelectorAll('.btn-save-badge').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-save-badge-id');
-      const input = spotlightTableBody.querySelector(`input[data-badge-id="${id}"]`);
-      if (!input) return;
-      const newBadge = input.value.trim() || "Curator's Choice";
-
-      btn.disabled = true;
-      btn.textContent = '...';
-      await updateProductHighlightBadge(id, newBadge);
-      btn.textContent = '✓';
-      setTimeout(() => {
-        btn.disabled = false;
-        btn.textContent = 'Save';
-        refreshAllData();
-      }, 700);
-    });
-  });
-
-  // Wire up Remove from Spotlight buttons
-  spotlightTableBody.querySelectorAll('.btn-spotlight-remove').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-remove-spotlight-id');
-      btn.disabled = true;
-      btn.textContent = 'Removing...';
-      await toggleProductHighlight(id, false);
+  // Wire up status toggle switches
+  storiesTableBody.querySelectorAll('.story-status-checkbox').forEach(checkbox => {
+    checkbox.addEventListener('change', async (e) => {
+      const storyId = e.target.getAttribute('data-story-id');
+      const isChecked = e.target.checked;
+      await toggleVideoStoryStatus(storyId, isChecked);
       refreshAllData();
     });
   });
 
-  // Wire up Edit Product buttons
-  spotlightTableBody.querySelectorAll('.btn-action-edit').forEach(btn => {
+  // Wire up Edit Story buttons
+  storiesTableBody.querySelectorAll('.btn-edit-story').forEach(btn => {
     btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-edit-spotlight-id');
-      openEditProductModal(id);
+      const storyId = btn.getAttribute('data-edit-story-id');
+      const story = stories.find(s => s.id === storyId);
+      if (story) openStoryModal(story);
     });
   });
-}
 
-function openAddSpotlightModal() {
-  if (!addSpotlightModal) return;
-
-  // Populate category selector in picker
-  if (pickerCategorySelect) {
-    const categories = getCategories();
-    const currentVal = pickerCategorySelect.value || 'All';
-    pickerCategorySelect.innerHTML = '<option value="All">All Categories</option>';
-    categories.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c.name;
-      opt.textContent = `${c.icon || '🎁'} ${c.name}`;
-      pickerCategorySelect.appendChild(opt);
-    });
-    pickerCategorySelect.value = currentVal;
-  }
-
-  if (pickerSearchInput) pickerSearchInput.value = '';
-  renderSpotlightPicker();
-  addSpotlightModal.classList.add('open');
-}
-
-function closeAddSpotlightModal() {
-  if (addSpotlightModal) addSpotlightModal.classList.remove('open');
-}
-
-function renderSpotlightPicker() {
-  if (!spotlightPickerList) return;
-
-  const products = getProducts();
-  const query = (pickerSearchInput ? pickerSearchInput.value.trim().toLowerCase() : '');
-  const cat = (pickerCategorySelect ? pickerCategorySelect.value : 'All');
-
-  const filtered = products.filter(p => {
-    const matchSearch = !query || p.name.toLowerCase().includes(query) || (p.category && p.category.toLowerCase().includes(query));
-    const matchCat = cat === 'All' || (p.category && p.category.toLowerCase() === cat.toLowerCase());
-    return matchSearch && matchCat;
-  });
-
-  if (filtered.length === 0) {
-    spotlightPickerList.innerHTML = `
-      <div style="text-align: center; padding: 36px 0; color: var(--text-light); font-size: 0.9rem;">
-        No products match your search.
-      </div>
-    `;
-    return;
-  }
-
-  spotlightPickerList.innerHTML = filtered.map(prod => {
-    const isHighlighted = prod.is_highlighted === true;
-    const firstMedia = prod.media && prod.media[0] 
-      ? prod.media[0].url 
-      : 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=150&q=80';
-
-    return `
-      <div class="spotlight-picker-row">
-        <div class="picker-item-left">
-          <img src="${firstMedia}" alt="${prod.name}" class="picker-item-thumb" />
-          <div>
-            <div class="picker-item-name">${prod.name}</div>
-            <div class="picker-item-meta">${prod.category || 'General'} • ₹${Number(prod.price).toLocaleString('en-IN')}</div>
-          </div>
-        </div>
-        <div>
-          ${isHighlighted 
-            ? `<button type="button" class="btn-add-to-spotlight is-added" data-picker-toggle-id="${prod.id}">✓ In Spotlight</button>`
-            : `<button type="button" class="btn-add-to-spotlight" data-picker-toggle-id="${prod.id}">+ Feature</button>`
-          }
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  spotlightPickerList.querySelectorAll('[data-picker-toggle-id]').forEach(btn => {
+  // Wire up Delete Story buttons
+  storiesTableBody.querySelectorAll('.btn-delete-story').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const id = btn.getAttribute('data-picker-toggle-id');
-      const item = products.find(p => p.id === id);
-      const newStatus = !(item && item.is_highlighted);
+      const storyId = btn.getAttribute('data-delete-story-id');
+      const story = stories.find(s => s.id === storyId);
+      const storyTitle = story ? story.title : 'this story';
 
-      btn.disabled = true;
-      btn.textContent = 'Updating...';
-
-      await toggleProductHighlight(id, newStatus, item?.highlight_badge || "Curator's Choice");
-      renderSpotlightPicker();
-      refreshAllData();
+      if (confirm(`Are you sure you want to delete "${storyTitle}"? This will remove the video reel from your customer storefront.`)) {
+        btn.disabled = true;
+        await deleteVideoStory(storyId);
+        refreshAllData();
+      }
     });
   });
+}
+
+function openStoryModal(storyToEdit = null) {
+  if (!storyModal) return;
+
+  // Populate products dropdown in modal
+  if (storyProductSelect) {
+    const products = getProducts();
+    storyProductSelect.innerHTML = '<option value="">-- No Attached Product (General Reel) --</option>';
+    products.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.setAttribute('data-name', p.name);
+      opt.setAttribute('data-price', p.price);
+      opt.textContent = `${p.name} (₹${Number(p.price).toLocaleString('en-IN')})`;
+      storyProductSelect.appendChild(opt);
+    });
+  }
+
+  if (storyToEdit) {
+    if (storyModalTitle) storyModalTitle.textContent = '🎬 Edit Video Story';
+    if (storyIdInput) storyIdInput.value = storyToEdit.id;
+    if (storyTitleInput) storyTitleInput.value = storyToEdit.title || '';
+    if (storyBadgeInput) storyBadgeInput.value = storyToEdit.badge || 'UNBOXING REEL';
+    if (storyUrlInput) storyUrlInput.value = storyToEdit.video_url || '';
+    if (storyPosterInput) storyPosterInput.value = storyToEdit.poster_url || '';
+    if (storyCaptionInput) storyCaptionInput.value = storyToEdit.caption || '';
+    if (storyCtaInput) storyCtaInput.value = storyToEdit.cta_text || 'Order This Tohfa';
+    if (storyIsActiveInput) storyIsActiveInput.checked = storyToEdit.is_active !== false;
+
+    if (storyProductSelect) {
+      storyProductSelect.value = storyToEdit.product_id || '';
+    }
+
+    if (storyUrlInput && storyUrlInput.value && storyPreviewWrap && storyModalPreviewVideo) {
+      storyModalPreviewVideo.src = storyUrlInput.value;
+      storyPreviewWrap.style.display = 'block';
+    }
+  } else {
+    // New Story defaults
+    if (storyModalTitle) storyModalTitle.textContent = '🎬 Add New Video Story';
+    if (storyIdInput) storyIdInput.value = '';
+    if (storyTitleInput) storyTitleInput.value = '';
+    if (storyBadgeInput) storyBadgeInput.value = 'UNBOXING REEL';
+    if (storyUrlInput) storyUrlInput.value = '';
+    if (storyPosterInput) storyPosterInput.value = '';
+    if (storyCaptionInput) storyCaptionInput.value = '';
+    if (storyCtaInput) storyCtaInput.value = 'Order This Tohfa';
+    if (storyIsActiveInput) storyIsActiveInput.checked = true;
+    if (storyProductSelect) storyProductSelect.value = '';
+
+    if (storyPreviewWrap) storyPreviewWrap.style.display = 'none';
+    if (storyModalPreviewVideo) storyModalPreviewVideo.src = '';
+  }
+
+  if (storyUploadProgress) storyUploadProgress.textContent = '';
+  storyModal.classList.add('open');
+}
+
+function closeStoryModal() {
+  if (storyModal) {
+    storyModal.classList.remove('open');
+    if (storyModalPreviewVideo) {
+      storyModalPreviewVideo.pause();
+      storyModalPreviewVideo.src = '';
+    }
+    if (storyFileInput) storyFileInput.value = '';
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -1277,7 +1568,7 @@ async function updateCloudStatusUI() {
   const test = await testSupabaseConnection();
   if (test.success) {
     cloudStatusBtn.className = 'cloud-status-badge status-connected';
-    cloudStatusText.textContent = 'Cloud Synced 🟢';
+    cloudStatusText.textContent = 'Cloud Connected 🟢';
     if (cloudNoticeBanner) cloudNoticeBanner.style.display = 'none';
   } else {
     cloudStatusBtn.className = 'cloud-status-badge status-offline';
@@ -1852,12 +2143,12 @@ if (ordersSearchInput) {
   });
 }
 
-// Refresh Orders Button
+// Refresh Orders Button (Forces live sync directly from Supabase Cloud)
 if (refreshOrdersBtn) {
   refreshOrdersBtn.addEventListener('click', async () => {
     refreshOrdersBtn.disabled = true;
-    refreshOrdersBtn.innerHTML = '<span>⏳ Syncing...</span>';
-    await syncOrdersWithServer();
+    refreshOrdersBtn.innerHTML = '<span>⏳ Syncing Supabase...</span>';
+    await forceRefreshOrdersFromCloud();
     refreshAllData();
     refreshOrdersBtn.disabled = false;
     refreshOrdersBtn.innerHTML = `

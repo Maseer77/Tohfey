@@ -9,12 +9,61 @@ const STORAGE_KEY_PRODUCTS = 'tohfey_catalog_products';
 const STORAGE_KEY_CATEGORIES = 'tohfey_catalog_categories';
 export const STORAGE_KEY_HIGHLIGHT_CONFIG = 'tohfey_highlight_belt_config';
 
+export const DEFAULT_VIDEO_STORIES = [
+  {
+    id: "story-royal-unboxing",
+    title: "Royal Velvet & Gold",
+    caption: "Midnight velvet chest unboxed with 18K gold pendant, artisanal candle, and eternal botanicals.",
+    badge: "Unboxing",
+    video_url: "/videos/story-1.mp4",
+    poster_url: "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=600&q=80",
+    product_id: "hamper-signature-noir",
+    product_name: "The Royal Velvet & Gold Hamper",
+    product_price: 3899,
+    cta_text: "Order This Tohfa",
+    is_active: true,
+    sort_order: 1,
+    created_at: "2026-10-16T12:00:00.000Z"
+  },
+  {
+    id: "story-blush-romance",
+    title: "Blush Champagne Box",
+    caption: "Exquisite blush silk gift chest loaded with artisan chocolates and photo accordion card.",
+    badge: "Craft",
+    video_url: "/videos/story-2.mp4",
+    poster_url: "https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=600&q=80",
+    product_id: "hamper-blush-romance",
+    product_name: "Blush & Champagne Celebration Box",
+    product_price: 3250,
+    cta_text: "Order This Tohfa",
+    is_active: true,
+    sort_order: 2,
+    created_at: "2026-10-16T13:00:00.000Z"
+  },
+  {
+    id: "story-nikahnama-craft",
+    title: "Hand-Gilded Nikahnama",
+    caption: "Artisan gold leaf foil pressed onto heavy textured keepsake parchment in royal velvet folio.",
+    badge: "Signature",
+    video_url: "/videos/story-3.mp4",
+    poster_url: "https://images.unsplash.com/photo-1513201099705-a9742e15a5ab?auto=format&fit=crop&w=600&q=80",
+    product_id: "nikah-royal-emerald",
+    product_name: "Grand Ottoman Gold-Foil Nikahnama",
+    product_price: 4899,
+    cta_text: "Order This Tohfa",
+    is_active: true,
+    sort_order: 3,
+    created_at: "2026-10-16T14:00:00.000Z"
+  }
+];
+
 export const DEFAULT_HIGHLIGHT_CONFIG = {
   enabled: true,
-  title: "Curated Highlights & Specials",
-  subtitle: "Handcrafted keepsakes and limited-run artisanal creations, curated for unforgettable celebrations.",
-  badge: "ARTISANAL SPOTLIGHT",
-  speed: "normal" // 'slow' (45s), 'normal' (32s), 'fast' (20s)
+  title: "Curated Moments",
+  subtitle: "Artisanal keepsakes and unboxing reels.",
+  badge: "Spotlight",
+  speed: "normal",
+  stories: DEFAULT_VIDEO_STORIES
 };
 
 // Initial High-End Seed Categories
@@ -33,6 +82,9 @@ export const DEFAULT_PRODUCTS = [
     name: 'The Royal Velvet & Gold Hamper',
     category: 'Hampers',
     price: 3899,
+    original_price: 4499,
+    discount_percent: 13,
+    discount_badge: '13% OFF',
     badge: 'Best Seller',
     is_highlighted: false,
     highlight_badge: '',
@@ -60,6 +112,9 @@ export const DEFAULT_PRODUCTS = [
     name: 'Blush & Champagne Celebration Box',
     category: 'Hampers',
     price: 3250,
+    original_price: 3799,
+    discount_percent: 14,
+    discount_badge: '14% OFF',
     badge: 'Popular',
     description: 'Exquisite blush silk box loaded with hand-dipped chocolates, sparkling cider flute, rose quartz facial roller, and personalized photo accordion card.',
     media: [
@@ -102,6 +157,9 @@ export const DEFAULT_PRODUCTS = [
     name: 'Eternal Crimson & Gold Preserved Bouquet',
     category: 'Bouquets',
     price: 2699,
+    original_price: 3199,
+    discount_percent: 16,
+    discount_badge: '16% OFF',
     badge: 'Handcrafted',
     is_highlighted: false,
     highlight_badge: '',
@@ -277,8 +335,8 @@ function setupRealtimeListener() {
   }
 }
 
-// Fetch live data directly from Supabase Cloud
-async function fetchFromSupabase(silent = false) {
+// Fetch live data directly from Supabase Cloud (Authoritative Source)
+export async function fetchFromSupabase(silent = false) {
   const supabase = getSupabase();
   if (!supabase) return null;
 
@@ -292,18 +350,28 @@ async function fetchFromSupabase(silent = false) {
     if (catRes.error) throw catRes.error;
     if (prodRes.error) throw prodRes.error;
 
-    if (catRes.data && catRes.data.length > 0) {
+    if (Array.isArray(catRes.data)) {
       inMemoryCategories = catRes.data;
       try {
         localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(catRes.data));
       } catch (_) {}
+      fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ categories: catRes.data })
+      }).catch(() => {});
     }
 
-    if (prodRes.data && prodRes.data.length > 0) {
+    if (Array.isArray(prodRes.data)) {
       inMemoryProducts = prodRes.data;
       try {
         localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(prodRes.data));
       } catch (_) {}
+      fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ products: prodRes.data })
+      }).catch(() => {});
     }
 
     if (settingsRes && settingsRes.data && settingsRes.data.length > 0) {
@@ -313,6 +381,11 @@ async function fetchFromSupabase(silent = false) {
         try {
           localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(inMemoryHighlightConfig));
         } catch (_) {}
+        fetch('/api/highlight-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ highlightConfig: inMemoryHighlightConfig })
+        }).catch(() => {});
       }
     }
 
@@ -330,34 +403,36 @@ export async function syncCatalogWithServer() {
   // 1. Try Supabase Cloud Database first (Vercel & Multi-device ready)
   if (isSupabaseConfigured()) {
     const cloudData = await fetchFromSupabase();
-    if (cloudData && cloudData.products && cloudData.categories) {
+    if (cloudData && Array.isArray(cloudData.products) && Array.isArray(cloudData.categories)) {
       return cloudData;
     }
   }
 
-  // 2. Fallback: Local Vite Dev Server API
-  try {
-    const res = await fetch('/api/catalog');
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.products && data.categories && data.products.length > 0) {
-        inMemoryProducts = data.products;
-        inMemoryCategories = data.categories;
+  // 2. Fallback: Local Vite Dev Server API ONLY when Supabase is not configured
+  if (!isSupabaseConfigured()) {
+    try {
+      const res = await fetch('/api/catalog');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.products) && Array.isArray(data.categories)) {
+          inMemoryProducts = data.products;
+          inMemoryCategories = data.categories;
 
-        try {
-          localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(data.products));
-          localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(data.categories));
-          if (data.highlightConfig) {
-            inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...data.highlightConfig };
-            localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(inMemoryHighlightConfig));
-          }
-        } catch (_) {}
+          try {
+            localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(data.products));
+            localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(data.categories));
+            if (data.highlightConfig) {
+              inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...data.highlightConfig };
+              localStorage.setItem(STORAGE_KEY_HIGHLIGHT_CONFIG, JSON.stringify(inMemoryHighlightConfig));
+            }
+          } catch (_) {}
 
-        window.dispatchEvent(new CustomEvent('tohfey_catalog_updated'));
-        return { products: inMemoryProducts, categories: inMemoryCategories };
+          window.dispatchEvent(new CustomEvent('tohfey_catalog_updated'));
+          return { products: inMemoryProducts, categories: inMemoryCategories };
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   // 3. Fallback: Local Browser Storage or Seeds
   return { products: getProducts(), categories: getCategories() };
@@ -367,11 +442,11 @@ export async function syncCatalogWithServer() {
 syncCatalogWithServer();
 
 export function getCategories() {
-  if (inMemoryCategories && inMemoryCategories.length > 0) return inMemoryCategories;
+  if (Array.isArray(inMemoryCategories)) return inMemoryCategories;
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY_CATEGORIES);
-    if (raw) {
+    if (raw !== null) {
       inMemoryCategories = JSON.parse(raw);
       return inMemoryCategories;
     }
@@ -412,11 +487,11 @@ export async function saveCategories(categories) {
 }
 
 export function getProducts() {
-  if (inMemoryProducts && inMemoryProducts.length > 0) return inMemoryProducts;
+  if (Array.isArray(inMemoryProducts)) return inMemoryProducts;
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY_PRODUCTS);
-    if (raw) {
+    if (raw !== null) {
       inMemoryProducts = JSON.parse(raw);
       return inMemoryProducts;
     }
@@ -465,7 +540,16 @@ export function getHighlightBeltConfig() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_HIGHLIGHT_CONFIG);
     if (raw) {
-      inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...JSON.parse(raw) };
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.stories)) {
+        parsed.stories = parsed.stories.map((story, i) => {
+          if (story.video_url && story.video_url.includes('assets.mixkit.co')) {
+            story.video_url = `/videos/story-${(i % 3) + 1}.mp4`;
+          }
+          return story;
+        });
+      }
+      inMemoryHighlightConfig = { ...DEFAULT_HIGHLIGHT_CONFIG, ...parsed };
       return inMemoryHighlightConfig;
     }
   } catch (_) {}
@@ -505,6 +589,86 @@ export async function saveHighlightBeltConfig(config) {
 
   window.dispatchEvent(new CustomEvent('tohfey_catalog_updated'));
   return true;
+}
+
+// --------------------------------------------------------------------------
+// Video Stories Retrieval & CRUD Operations
+// --------------------------------------------------------------------------
+
+export function getVideoStories(activeOnly = true) {
+  const config = getHighlightBeltConfig();
+  const rawList = Array.isArray(config.stories) && config.stories.length > 0
+    ? config.stories
+    : DEFAULT_VIDEO_STORIES;
+
+  if (activeOnly) {
+    return rawList.filter(s => s.is_active !== false);
+  }
+  return rawList;
+}
+
+export function getAllVideoStories() {
+  return getVideoStories(false);
+}
+
+export async function saveVideoStory(storyData) {
+  const config = { ...getHighlightBeltConfig() };
+  let stories = Array.isArray(config.stories) && config.stories.length > 0 
+    ? [...config.stories] 
+    : [...DEFAULT_VIDEO_STORIES];
+
+  const id = storyData.id || `story-${Date.now()}`;
+  const normalized = {
+    id,
+    title: storyData.title || 'Artisanal Video Story',
+    caption: storyData.caption || '',
+    badge: storyData.badge || 'EXCLUSIVE REEL',
+    video_url: storyData.video_url || '',
+    poster_url: storyData.poster_url || '',
+    product_id: storyData.product_id || '',
+    product_name: storyData.product_name || '',
+    product_price: storyData.product_price ? Number(storyData.product_price) : null,
+    cta_text: storyData.cta_text || 'Order This Tohfa',
+    is_active: storyData.is_active !== false,
+    sort_order: storyData.sort_order || stories.length + 1,
+    created_at: storyData.created_at || new Date().toISOString()
+  };
+
+  const existingIdx = stories.findIndex(s => s.id === id);
+  if (existingIdx >= 0) {
+    stories[existingIdx] = { ...stories[existingIdx], ...normalized };
+  } else {
+    stories.unshift(normalized);
+  }
+
+  config.stories = stories;
+  return await saveHighlightBeltConfig(config);
+}
+
+export async function deleteVideoStory(storyId) {
+  const config = { ...getHighlightBeltConfig() };
+  let stories = Array.isArray(config.stories) && config.stories.length > 0 
+    ? [...config.stories] 
+    : [...DEFAULT_VIDEO_STORIES];
+
+  config.stories = stories.filter(s => s.id !== storyId);
+  return await saveHighlightBeltConfig(config);
+}
+
+export async function toggleVideoStoryStatus(storyId, isActive) {
+  const config = { ...getHighlightBeltConfig() };
+  let stories = Array.isArray(config.stories) && config.stories.length > 0 
+    ? [...config.stories] 
+    : [...DEFAULT_VIDEO_STORIES];
+
+  const idx = stories.findIndex(s => s.id === storyId);
+  if (idx >= 0) {
+    const current = stories[idx].is_active !== false;
+    stories[idx].is_active = typeof isActive === 'boolean' ? isActive : !current;
+    config.stories = stories;
+    return await saveHighlightBeltConfig(config);
+  }
+  return false;
 }
 
 export function getHighlightedProducts() {
@@ -617,9 +781,20 @@ export async function uploadMediaToServer(file) {
 export async function upsertProduct(productData) {
   const products = [...getProducts()];
   const id = productData.id || 'prod-' + Date.now();
+  const originalPrice = productData.original_price && Number(productData.original_price) > 0 ? parseFloat(productData.original_price) : null;
+  const price = parseFloat(productData.price) || 0;
+  let discountPercent = productData.discount_percent ? parseInt(productData.discount_percent, 10) : null;
+  if (!discountPercent && originalPrice && originalPrice > price) {
+    discountPercent = Math.round(((originalPrice - price) / originalPrice) * 100);
+  }
+
   const normalized = { 
     ...productData, 
     id,
+    price,
+    original_price: originalPrice,
+    discount_percent: discountPercent,
+    discount_badge: productData.discount_badge || (discountPercent ? `${discountPercent}% OFF` : ''),
     is_highlighted: typeof productData.is_highlighted === 'boolean' ? productData.is_highlighted : (productData.is_highlighted === 'true' || !!productData.is_highlighted),
     highlight_badge: productData.highlight_badge || ''
   };
@@ -644,7 +819,10 @@ export async function upsertProduct(productData) {
         id: normalized.id,
         name: normalized.name,
         category: normalized.category,
-        price: parseFloat(normalized.price) || 0,
+        price: normalized.price,
+        original_price: normalized.original_price,
+        discount_percent: normalized.discount_percent,
+        discount_badge: normalized.discount_badge,
         badge: normalized.badge || '',
         description: normalized.description || '',
         media: normalized.media || []
@@ -658,8 +836,17 @@ export async function upsertProduct(productData) {
 
       const { error } = await supabase.from('products').upsert(payload);
       if (error) {
-        if (error.message && (error.message.includes('is_highlighted') || error.message.includes('highlight_badge'))) {
-          // If column doesn't exist yet in Supabase SQL, strip and retry
+        // If discount columns don't exist yet in Supabase SQL, strip and retry safely
+        if (error.message && (
+          error.message.includes('original_price') ||
+          error.message.includes('discount_percent') ||
+          error.message.includes('discount_badge') ||
+          error.message.includes('is_highlighted') ||
+          error.message.includes('highlight_badge')
+        )) {
+          delete payload.original_price;
+          delete payload.discount_percent;
+          delete payload.discount_badge;
           delete payload.is_highlighted;
           delete payload.highlight_badge;
           await supabase.from('products').upsert(payload);

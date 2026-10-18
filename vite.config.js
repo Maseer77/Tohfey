@@ -63,9 +63,12 @@ function catalogApiPlugin() {
     name: 'catalog-api-backend',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        // Serve uploaded files statically
-        if (req.url && req.url.startsWith('/uploads/')) {
-          const filePath = resolve(__dirname, '.' + decodeURIComponent(req.url.split('?')[0]));
+        // Serve uploaded and video files statically with byte-range support
+        if (req.url && (req.url.startsWith('/uploads/') || req.url.startsWith('/videos/'))) {
+          let filePath = resolve(__dirname, '.' + decodeURIComponent(req.url.split('?')[0]));
+          if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+            filePath = resolve(__dirname, 'public' + decodeURIComponent(req.url.split('?')[0]));
+          }
           if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
             const ext = filePath.split('.').pop().toLowerCase();
             const mimeTypes = {
@@ -76,8 +79,30 @@ function catalogApiPlugin() {
               gif: 'image/gif',
               mp4: 'video/mp4'
             };
-            res.setHeader('Content-Type', mimeTypes[ext] || 'application/octet-stream');
-            return fs.createReadStream(filePath).pipe(res);
+            const stat = fs.statSync(filePath);
+            const fileSize = stat.size;
+            const range = req.headers.range;
+
+            if (range && ext === 'mp4') {
+              const parts = range.replace(/bytes=/, "").split("-");
+              const start = parseInt(parts[0], 10);
+              const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+              const chunksize = (end - start) + 1;
+              const file = fs.createReadStream(filePath, { start, end });
+              const head = {
+                'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+                'Accept-Ranges': 'bytes',
+                'Content-Length': chunksize,
+                'Content-Type': 'video/mp4',
+              };
+              res.writeHead(206, head);
+              return file.pipe(res);
+            } else {
+              res.setHeader('Content-Type', mimeTypes[ext] || 'application/octet-stream');
+              res.setHeader('Accept-Ranges', 'bytes');
+              res.setHeader('Content-Length', fileSize);
+              return fs.createReadStream(filePath).pipe(res);
+            }
           }
         }
 
@@ -212,17 +237,9 @@ function copyStaticAssetsPlugin() {
         }
       };
 
-      // Copy scroll animation frames (both WebP optimized and JPG enhanced)
-      copyDir('frames_30fps_2k_enhanced');
-      copyDir('frames_webp');
-
-      // Copy hero-mobile-bg.jpg (referenced in CSS via url())
-      const heroBg = resolve(__dirname, 'hero-mobile-bg.jpg');
-      const heroBgDest = resolve(distDir, 'hero-mobile-bg.jpg');
-      if (fs.existsSync(heroBg) && !fs.existsSync(heroBgDest)) {
-        fs.copyFileSync(heroBg, heroBgDest);
-        console.log('Copied hero-mobile-bg.jpg to dist/');
-      }
+      // Copy story videos
+      copyDir('public/videos', 'videos');
+      copyDir('uploads', 'uploads');
     }
   };
 }

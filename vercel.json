@@ -4,24 +4,24 @@
     {
       "source": "/admin",
       "destination": "/admin.html"
+    },
+    {
+      "source": "/track",
+      "destination": "/track.html"
     }
   ],
   "headers": [
+
     {
-      "source": "/frames_webp/(.*)",
+      "source": "/videos/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    },
-    {
-      "source": "/frames_30fps_2k_enhanced/(.*)",
-      "headers": [
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        },
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
+          "key": "Accept-Ranges",
+          "value": "bytes"
         }
       ]
     }

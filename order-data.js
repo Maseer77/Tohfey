@@ -116,9 +116,9 @@ export function stopOrdersAutoSync() {
 }
 
 // --------------------------------------------------------------------------
-// Fetch orders from Supabase
+// Fetch orders from Supabase (Authoritative Cloud Database)
 // --------------------------------------------------------------------------
-async function fetchOrdersFromSupabase(silent = false) {
+export async function fetchOrdersFromSupabase(silent = false) {
   const supabase = getSupabase();
   if (!supabase) return null;
 
@@ -130,7 +130,7 @@ async function fetchOrdersFromSupabase(silent = false) {
 
     if (error) throw error;
 
-    if (data) {
+    if (Array.isArray(data)) {
       const prevIds = new Set((inMemoryOrders || []).map(o => o.id));
       const hasNewOrder = inMemoryOrders !== null && data.some(o => !prevIds.has(o.id));
       const hasChanged = inMemoryOrders === null || JSON.stringify(inMemoryOrders) !== JSON.stringify(data);
@@ -139,6 +139,13 @@ async function fetchOrdersFromSupabase(silent = false) {
       try {
         localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(data));
       } catch (_) {}
+
+      // Keep dev server orders.json synchronized with Supabase so deleted orders never resurrect
+      fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orders: data })
+      }).catch(() => {});
 
       if (hasChanged) {
         window.dispatchEvent(new CustomEvent('tohfey_orders_updated', {
@@ -156,14 +163,25 @@ async function fetchOrdersFromSupabase(silent = false) {
 }
 
 // --------------------------------------------------------------------------
+// Force Refresh orders directly from Supabase Cloud (bypasses stale cache)
+// --------------------------------------------------------------------------
+export async function forceRefreshOrdersFromCloud() {
+  inMemoryOrders = null;
+  try {
+    localStorage.removeItem(STORAGE_KEY_ORDERS);
+  } catch (_) {}
+  return await fetchOrdersFromSupabase(false);
+}
+
+// --------------------------------------------------------------------------
 // Get all orders (memory → localStorage → Supabase)
 // --------------------------------------------------------------------------
 export function getOrders() {
-  if (inMemoryOrders && inMemoryOrders.length > 0) return inMemoryOrders;
+  if (Array.isArray(inMemoryOrders)) return inMemoryOrders;
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY_ORDERS);
-    if (raw) {
+    if (raw !== null) {
       inMemoryOrders = JSON.parse(raw);
       return inMemoryOrders;
     }
@@ -179,26 +197,28 @@ export function getOrders() {
 export async function syncOrdersWithServer(silent = false) {
   if (isSupabaseConfigured()) {
     const orders = await fetchOrdersFromSupabase(silent);
-    if (orders) return orders;
+    if (orders !== null) return orders;
   }
 
-  // Fallback: local dev server
-  try {
-    const res = await fetch('/api/orders');
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.orders) {
-        inMemoryOrders = data.orders;
-        try {
-          localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(data.orders));
-        } catch (_) {}
-        window.dispatchEvent(new CustomEvent('tohfey_orders_updated', {
-          detail: { hasNewOrder: false, count: inMemoryOrders.length }
-        }));
-        return inMemoryOrders;
+  // Fallback ONLY when Supabase is NOT configured at all
+  if (!isSupabaseConfigured()) {
+    try {
+      const res = await fetch('/api/orders');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.orders)) {
+          inMemoryOrders = data.orders;
+          try {
+            localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(data.orders));
+          } catch (_) {}
+          window.dispatchEvent(new CustomEvent('tohfey_orders_updated', {
+            detail: { hasNewOrder: false, count: inMemoryOrders.length }
+          }));
+          return inMemoryOrders;
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   return getOrders();
 }
@@ -224,14 +244,34 @@ export async function createOrder(orderData) {
     quantity: parseInt(orderData.quantity) || 1
   };
 
-  // Try server-side RPC first (secure: server validates price, generates ID)
+  // ── Check if Supabase is configured (production) ──
+  const supabaseConfigured = isSupabaseConfigured();
   const supabase = getSupabase();
+
+  // CRITICAL: If Supabase IS configured but client failed to initialize,
+  // do NOT silently fall back to local-only — the user must know the order failed.
+  if (supabaseConfigured && !supabase) {
+    console.error('Supabase is configured but client failed to initialize.');
+    throw new Error(
+      'We are experiencing a temporary connection issue. Your order could not be placed. Please try again in a moment.'
+    );
+  }
+
+  // ── Server-side RPC path (production: Supabase is available) ──
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc('create_order', { payload });
       if (error) {
         console.error('Supabase create_order RPC error:', error);
         throw new Error(error.message || 'Failed to place order. Please try again.');
+      }
+
+      // Validate that the RPC returned a valid order with an ID
+      if (!data || !data.id) {
+        console.error('Supabase create_order RPC returned empty or invalid data:', data);
+        throw new Error(
+          'Order could not be confirmed by the server. Please try again or contact support.'
+        );
       }
 
       // Server returns confirmed order details — use the server's values
@@ -260,6 +300,27 @@ export async function createOrder(orderData) {
         updated_at: data.created_at || now
       };
 
+      // ── Verification: confirm the order actually exists in the database ──
+      try {
+        const { data: verifyData, error: verifyError } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('id', serverOrder.id)
+          .maybeSingle();
+
+        if (verifyError || !verifyData) {
+          console.error('Order verification failed — order not found in database after RPC:', verifyError);
+          throw new Error(
+            'Your order was processed but could not be verified in our system. Please contact support with reference: ' + serverOrder.id
+          );
+        }
+      } catch (verifyErr) {
+        // If the verification query itself fails (network issue), log but still
+        // treat the order as successful since the RPC did return a valid ID.
+        // The RPC is the authoritative source; verification is a safety net.
+        console.warn('Order verification query failed (RPC was successful):', verifyErr.message);
+      }
+
       // Save server-confirmed order to local memory & localStorage
       const orders = getOrders();
       orders.unshift(serverOrder);
@@ -279,12 +340,13 @@ export async function createOrder(orderData) {
       return serverOrder;
     } catch (err) {
       // If RPC fails, surface the error to the user instead of silently falling back
-      console.error('Supabase createOrder RPC failed:', err);
+      console.error('Supabase createOrder failed:', err);
       throw err;
     }
   }
 
-  // Fallback: Supabase not available — create locally only (dev/offline mode)
+  // ── Fallback: Local-only mode (dev/offline — Supabase NOT configured at all) ──
+  console.warn('Order created in local-only mode (Supabase is not configured).');
   const fallbackId = generateOrderId();
   const fallbackOrder = {
     id: fallbackId,

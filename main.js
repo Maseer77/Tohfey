@@ -6,52 +6,30 @@ import {
   getCategories, 
   getProducts, 
   getHighlightedProducts, 
-  getHighlightBeltConfig 
+  getHighlightBeltConfig,
+  getVideoStories
 } from './catalog-data.js';
 import { createOrder } from './order-data.js';
 
-const TOTAL_FRAMES = 240;
-// Use lightweight WebP frames for desktop (~8.7MB total for 240 frames vs 45MB JPG)
-const WEBP_FRAME_PATH = (index) => `/frames_webp/frame_${String(index).padStart(6, '0')}.webp`;
-const JPG_FRAME_PATH = (index) => `/frames_30fps_2k_enhanced/frame_${String(index).padStart(6, '0')}.jpg`;
-const FRAME_PATH = WEBP_FRAME_PATH;
-
-// State
-const images = [];
-let loadedCount = 0;
-let currentProgress = 0;
-let targetProgress = 0;
-
-// DOM Elements
-const canvas = document.getElementById('unboxingCanvas');
-const ctx = canvas.getContext('2d');
-const heroContainer = document.getElementById('unboxing-section') || document.querySelector('.scroll-hero-container');
+// Preloader dismissal (instant & smooth luxury presentation)
 const preloader = document.getElementById('preloader');
-const progressBar = document.getElementById('progressBar');
-const progressText = document.getElementById('progressText');
-const navbar = document.getElementById('navbar');
-const heroOverlay = document.getElementById('heroOverlay');
-const heroContent = document.getElementById('heroContent');
-const heroScrollHint = document.getElementById('heroScrollHint');
+let preloaderDismissed = false;
 
-let centerDelta = 0;
-
-function calculateCenterOffset() {
-  if (!heroContent || !heroOverlay) return;
-  const prevTransform = heroContent.style.transform;
-  const prevVisibility = heroOverlay.style.visibility;
-  heroContent.style.transform = 'none';
-  heroOverlay.style.visibility = 'visible';
-
-  const naturalTop = heroContent.getBoundingClientRect().top;
-  const contentHeight = heroContent.offsetHeight;
-  const viewportHeight = window.innerHeight;
-  const targetCenterTop = (viewportHeight - contentHeight) / 2;
-  centerDelta = Math.max(0, targetCenterTop - naturalTop);
-
-  heroContent.style.transform = prevTransform;
-  heroOverlay.style.visibility = prevVisibility;
+function dismissPreloader() {
+  if (preloaderDismissed || !preloader) return;
+  preloaderDismissed = true;
+  preloader.classList.add('fade-out');
 }
+
+// Preload first hero image immediately to ensure instant display
+const firstHeroImg = new Image();
+firstHeroImg.onload = dismissPreloader;
+firstHeroImg.onerror = dismissPreloader;
+firstHeroImg.src = './hero-slide-1.png';
+// Safety timeout
+setTimeout(dismissPreloader, 1000);
+
+const navbar = document.getElementById('navbar');
 
 // Modal Elements
 const orderModal = document.getElementById('orderModal');
@@ -70,243 +48,8 @@ function isMobileView() {
   return window.innerWidth <= 768;
 }
 
-// --------------------------------------------------------------------------
-// 1. Resize & Retina Canvas Setup
-// --------------------------------------------------------------------------
-let viewportWidth = window.innerWidth;
-let viewportHeight = window.innerHeight;
-const dpr = Math.min(window.devicePixelRatio || 1, 2); // Cap at 2 for performance
-
-function resizeCanvas() {
-  if (isMobileView()) {
-    if (heroOverlay && heroContent) {
-      heroContent.style.transform = '';
-      heroOverlay.style.opacity = '';
-      heroOverlay.style.pointerEvents = '';
-      heroOverlay.style.visibility = '';
-    }
-    if (heroScrollHint) {
-      heroScrollHint.style.opacity = '';
-      heroScrollHint.style.transform = '';
-      heroScrollHint.style.pointerEvents = '';
-      heroScrollHint.style.visibility = '';
-    }
-    return;
-  }
-
-  // If transitioning to desktop view and frames were deferred, load them now
-  if (images.length === 0) {
-    preloadImages();
-  }
-
-  viewportWidth = window.innerWidth;
-  viewportHeight = window.innerHeight;
-  canvas.width = viewportWidth * dpr;
-  canvas.height = viewportHeight * dpr;
-  canvas.style.width = `${viewportWidth}px`;
-  canvas.style.height = `${viewportHeight}px`;
-  
-  calculateCenterOffset();
-  updateScrollProgress();
-
-  // Re-render current frame immediately after resize
-  const frameIdx = Math.min(TOTAL_FRAMES - 1, Math.max(0, Math.round(currentProgress * (TOTAL_FRAMES - 1))));
-  renderFrame(frameIdx);
-}
-
-window.addEventListener('resize', resizeCanvas);
-
-// --------------------------------------------------------------------------
-// 2. High-Performance Frame Renderer (Object-fit Cover)
-// --------------------------------------------------------------------------
-function renderFrame(index) {
-  if (isMobileView()) return;
-  let img = images[index];
-  if (!img || !img.complete || img.naturalWidth === 0) {
-    // If the requested frame isn't ready yet, display the nearest available loaded frame
-    img = null;
-    for (let offset = 1; offset < TOTAL_FRAMES; offset++) {
-      const before = index - offset;
-      const after = index + offset;
-      if (before >= 0 && images[before] && images[before].complete && images[before].naturalWidth > 0) {
-        img = images[before];
-        break;
-      }
-      if (after < TOTAL_FRAMES && images[after] && images[after].complete && images[after].naturalWidth > 0) {
-        img = images[after];
-        break;
-      }
-    }
-    if (!img) return;
-  }
-
-  const cw = viewportWidth * dpr;
-  const ch = viewportHeight * dpr;
-  const iw = img.naturalWidth;
-  const ih = img.naturalHeight;
-
-  // Cover math
-  const scale = Math.max(cw / iw, ch / ih);
-  const sw = iw * scale;
-  const sh = ih * scale;
-  const dx = (cw - sw) / 2;
-  const dy = (ch - sh) / 2;
-
-  ctx.clearRect(0, 0, cw, ch);
-  ctx.drawImage(img, dx, dy, sw, sh);
-}
-
-// --------------------------------------------------------------------------
-// 3. Image Preloader Engine
-// --------------------------------------------------------------------------
-let preloaderDismissed = false;
-let framesFailedCount = 0;
-
-function dismissPreloader() {
-  if (preloaderDismissed) return;
-  preloaderDismissed = true;
-  setTimeout(() => {
-    if (preloader) preloader.classList.add('fade-out');
-  }, 250);
-}
-
-function preloadImages() {
-  if (isMobileView()) {
-    // Instant lightweight load on mobile - avoids downloading video frames
-    if (preloader) {
-      setTimeout(() => {
-        preloader.classList.add('fade-out');
-      }, 180);
-    }
-    preloaderDismissed = true;
-    return;
-  }
-
-  if (images.length > 0) return; // Already initialized
-
-  let isInitialRenderDone = false;
-
-  // Safety net: dismiss preloader after 7s max so users never get trapped
-  setTimeout(() => {
-    if (!preloaderDismissed) {
-      console.warn(`Preloader timeout reached (${loadedCount}/${TOTAL_FRAMES} frames loaded). Dismissing preloader.`);
-      dismissPreloader();
-    }
-  }, 7000);
-
-  for (let i = 1; i <= TOTAL_FRAMES; i++) {
-    const img = new Image();
-    const idx = i - 1;
-    let triedFallback = false;
-
-    img.onload = () => {
-      loadedCount++;
-      const progressPercent = (loadedCount / TOTAL_FRAMES) * 100;
-      
-      if (progressBar) progressBar.style.width = `${progressPercent}%`;
-      if (progressText) progressText.textContent = `${Math.round(progressPercent)}%`;
-
-      // Render frame 0 immediately when it arrives
-      if (idx === 0 && !isInitialRenderDone) {
-        resizeCanvas();
-        renderFrame(0);
-        isInitialRenderDone = true;
-      }
-
-      // Hide preloader when all frames are accounted for
-      if (loadedCount >= TOTAL_FRAMES) {
-        dismissPreloader();
-      }
-    };
-
-    img.onerror = () => {
-      // If WebP failed, attempt fallback to JPG once
-      if (!triedFallback) {
-        triedFallback = true;
-        img.src = JPG_FRAME_PATH(i);
-        return;
-      }
-
-      console.warn(`Failed to load frame: ${i}`);
-      loadedCount++;
-      framesFailedCount++;
-
-      const progressPercent = (loadedCount / TOTAL_FRAMES) * 100;
-      if (progressBar) progressBar.style.width = `${progressPercent}%`;
-      if (progressText) progressText.textContent = `${Math.round(progressPercent)}%`;
-
-      if (loadedCount >= TOTAL_FRAMES) {
-        dismissPreloader();
-      }
-    };
-
-    img.src = WEBP_FRAME_PATH(i);
-    images.push(img);
-  }
-}
-
-// --------------------------------------------------------------------------
-// 4. Scroll Tracking & LERP Animation Loop
-// --------------------------------------------------------------------------
-function updateScrollProgress() {
-  if (isMobileView()) {
-    if (heroOverlay && heroContent) {
-      heroContent.style.transform = '';
-      heroOverlay.style.opacity = '';
-      heroOverlay.style.pointerEvents = '';
-      heroOverlay.style.visibility = '';
-    }
-    if (heroScrollHint) {
-      heroScrollHint.style.opacity = '';
-      heroScrollHint.style.transform = '';
-      heroScrollHint.style.pointerEvents = '';
-      heroScrollHint.style.visibility = '';
-    }
-    return;
-  }
-
-  if (!heroContainer) return;
-
-  const rect = heroContainer.getBoundingClientRect();
-  const totalScrollDistance = heroContainer.offsetHeight - window.innerHeight;
-  const scrolled = -rect.top;
-
-  let progress = scrolled / totalScrollDistance;
-  progress = Math.max(0, Math.min(1, progress));
-  targetProgress = progress;
-
-  // Total website scroll progress (0 to 1)
-  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-  const websiteProgress = maxScroll > 0 ? Math.max(0, Math.min(1, window.scrollY / maxScroll)) : 0;
-
-  // Hero text: starts in the middle of hero section, moves upward to end position while fading out by 20% scroll
-  if (heroOverlay && heroContent) {
-    const FADE_LIMIT = 0.20;
-    const factor = Math.min(1, Math.max(0, websiteProgress / FADE_LIMIT));
-    const opacity = 1 - factor;
-    const currentTranslateY = centerDelta * (1 - factor);
-
-    heroContent.style.transform = `translateY(${currentTranslateY.toFixed(1)}px)`;
-    heroOverlay.style.opacity = opacity.toFixed(3);
-    heroOverlay.style.pointerEvents = opacity <= 0.02 ? 'none' : 'auto';
-    heroOverlay.style.visibility = opacity <= 0.005 ? 'hidden' : 'visible';
-  }
-
-  // Scroll instruction: fades immediately when user starts scrolling (gone within 70px)
-  if (heroScrollHint) {
-    const scrollY = window.scrollY || window.pageYOffset;
-    const hintOpacity = Math.max(0, Math.min(1, 1 - (scrollY / 70)));
-    heroScrollHint.style.opacity = hintOpacity.toFixed(3);
-    heroScrollHint.style.transform = `translateY(${((1 - hintOpacity) * -12).toFixed(1)}px)`;
-    heroScrollHint.style.pointerEvents = hintOpacity <= 0.02 ? 'none' : 'auto';
-    heroScrollHint.style.visibility = hintOpacity <= 0.005 ? 'hidden' : 'visible';
-  }
-}
-
+// Navbar glass blur on scroll
 window.addEventListener('scroll', () => {
-  updateScrollProgress();
-
-  // Navbar glass blur on scroll
   if (window.scrollY > 30) {
     if (navbar) navbar.classList.add('scrolled');
   } else {
@@ -314,26 +57,226 @@ window.addEventListener('scroll', () => {
   }
 }, { passive: true });
 
-// Continuous RAF Loop for Butter-Smooth Frame Interpolation
-function animLoop() {
-  if (isMobileView()) {
-    requestAnimationFrame(animLoop);
-    return;
+// --------------------------------------------------------------------------
+// Hero Carousel Slider Showcase Engine
+// --------------------------------------------------------------------------
+let currentHeroIndex = 0;
+const totalHeroSlides = 2;
+let heroAutoplayTimer = null;
+
+function initHeroSlider() {
+  const track = document.getElementById('heroSliderTrack');
+  const slides = document.querySelectorAll('.hero-slide');
+  const prevBtn = document.getElementById('heroPrevBtn');
+  const nextBtn = document.getElementById('heroNextBtn');
+  const indicators = document.querySelectorAll('.hero-indicator-dot');
+  const heroSection = document.getElementById('heroSliderContainer') || document.querySelector('.hero-slider-section');
+
+  if (!track || slides.length === 0) return;
+
+  function goToSlide(index, animate = true) {
+    currentHeroIndex = (index + totalHeroSlides) % totalHeroSlides;
+
+    if (animate) {
+      track.style.transition = 'transform 0.65s cubic-bezier(0.16, 1, 0.3, 1)';
+    } else {
+      track.style.transition = 'none';
+    }
+    track.style.transform = `translateX(-${currentHeroIndex * 50}%)`;
+
+    slides.forEach((slide, idx) => {
+      slide.classList.toggle('active', idx === currentHeroIndex);
+      slide.setAttribute('aria-hidden', idx !== currentHeroIndex ? 'true' : 'false');
+    });
+
+    indicators.forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === currentHeroIndex);
+      dot.setAttribute('aria-selected', idx === currentHeroIndex ? 'true' : 'false');
+    });
   }
 
-  // Smooth LERP towards target progress (damping 0.12)
-  const diff = targetProgress - currentProgress;
-  if (Math.abs(diff) > 0.0001) {
-    currentProgress += diff * 0.12;
-  } else {
-    currentProgress = targetProgress;
+  function nextSlide() {
+    goToSlide(currentHeroIndex + 1);
   }
 
-  // Calculate Frame Index
-  const frameIdx = Math.min(TOTAL_FRAMES - 1, Math.max(0, Math.round(currentProgress * (TOTAL_FRAMES - 1))));
-  renderFrame(frameIdx);
+  function prevSlide() {
+    goToSlide(currentHeroIndex - 1);
+  }
 
-  requestAnimationFrame(animLoop);
+  if (nextBtn) {
+    nextBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      resetAutoplay();
+      nextSlide();
+      startAutoplay();
+    });
+  }
+
+  if (prevBtn) {
+    prevBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      resetAutoplay();
+      prevSlide();
+      startAutoplay();
+    });
+  }
+
+  indicators.forEach((dot) => {
+    dot.addEventListener('click', (e) => {
+      e.preventDefault();
+      const targetIdx = parseInt(dot.getAttribute('data-slide-to'), 10);
+      if (!isNaN(targetIdx)) {
+        resetAutoplay();
+        goToSlide(targetIdx);
+        startAutoplay();
+      }
+    });
+  });
+
+  // Touch Swipe Handlers (Mobile & Tablet)
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchCurrentX = 0;
+  let isTouchSwiping = false;
+  let isHorizontalGesture = null;
+
+  function handleTouchStart(e) {
+    if (!e.touches || e.touches.length === 0) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchCurrentX = touchStartX;
+    isTouchSwiping = true;
+    isHorizontalGesture = null;
+    resetAutoplay();
+  }
+
+  function handleTouchMove(e) {
+    if (!isTouchSwiping || !e.touches || e.touches.length === 0) return;
+    touchCurrentX = e.touches[0].clientX;
+    const currentY = e.touches[0].clientY;
+    const deltaX = touchCurrentX - touchStartX;
+    const deltaY = currentY - touchStartY;
+
+    if (isHorizontalGesture === null && (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8)) {
+      isHorizontalGesture = Math.abs(deltaX) > Math.abs(deltaY);
+    }
+
+    if (isHorizontalGesture) {
+      if (e.cancelable) e.preventDefault();
+      const basePercent = -(currentHeroIndex * 50);
+      const containerWidth = track.parentElement ? track.parentElement.offsetWidth : window.innerWidth;
+      const dragPercent = (deltaX / containerWidth) * 50;
+      track.style.transition = 'none';
+      track.style.transform = `translateX(${basePercent + dragPercent}%)`;
+    }
+  }
+
+  function handleTouchEnd() {
+    if (!isTouchSwiping) return;
+    isTouchSwiping = false;
+
+    if (isHorizontalGesture) {
+      const deltaX = touchCurrentX - touchStartX;
+      const SWIPE_THRESHOLD = 40;
+      if (deltaX < -SWIPE_THRESHOLD) {
+        nextSlide();
+      } else if (deltaX > SWIPE_THRESHOLD) {
+        prevSlide();
+      } else {
+        goToSlide(currentHeroIndex);
+      }
+    }
+    startAutoplay();
+  }
+
+  if (heroSection) {
+    heroSection.addEventListener('touchstart', handleTouchStart, { passive: false });
+    heroSection.addEventListener('touchmove', handleTouchMove, { passive: false });
+    heroSection.addEventListener('touchend', handleTouchEnd, { passive: true });
+    heroSection.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+  }
+
+  // Desktop Mouse Drag / Swipe Handlers
+  let isMouseDown = false;
+  let mouseStartX = 0;
+  let mouseCurrentX = 0;
+
+  if (heroSection) {
+    heroSection.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.hero-nav-btn, .hero-indicator-dot, .hero-scroll-down-btn')) return;
+      isMouseDown = true;
+      mouseStartX = e.clientX;
+      mouseCurrentX = mouseStartX;
+      track.style.cursor = 'grabbing';
+      resetAutoplay();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isMouseDown) return;
+      mouseCurrentX = e.clientX;
+      const deltaX = mouseCurrentX - mouseStartX;
+      if (Math.abs(deltaX) > 6) {
+        e.preventDefault();
+        const basePercent = -(currentHeroIndex * 50);
+        const containerWidth = heroSection.offsetWidth || window.innerWidth;
+        const dragPercent = (deltaX / containerWidth) * 50;
+        track.style.transition = 'none';
+        track.style.transform = `translateX(${basePercent + dragPercent}%)`;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isMouseDown) return;
+      isMouseDown = false;
+      track.style.cursor = '';
+      const deltaX = mouseCurrentX - mouseStartX;
+      const SWIPE_THRESHOLD = 50;
+      if (deltaX < -SWIPE_THRESHOLD) {
+        nextSlide();
+      } else if (deltaX > SWIPE_THRESHOLD) {
+        prevSlide();
+      } else {
+        goToSlide(currentHeroIndex);
+      }
+      startAutoplay();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (window.scrollY < 600) {
+        if (e.key === 'ArrowLeft') {
+          resetAutoplay();
+          prevSlide();
+          startAutoplay();
+        } else if (e.key === 'ArrowRight') {
+          resetAutoplay();
+          nextSlide();
+          startAutoplay();
+        }
+      }
+    });
+  }
+
+  // Gentle Autoplay (cycles every 6s, pauses on hover)
+  function startAutoplay() {
+    clearTimeout(heroAutoplayTimer);
+    heroAutoplayTimer = setTimeout(() => {
+      nextSlide();
+      startAutoplay();
+    }, 6000);
+  }
+
+  function resetAutoplay() {
+    clearTimeout(heroAutoplayTimer);
+  }
+
+  if (heroSection) {
+    heroSection.addEventListener('mouseenter', resetAutoplay);
+    heroSection.addEventListener('mouseleave', startAutoplay);
+  }
+
+  // Show Slide 1 immediately on page load
+  goToSlide(0, false);
+  startAutoplay();
 }
 
 // --------------------------------------------------------------------------
@@ -343,15 +286,32 @@ function updateOrderPriceSummary() {
   const qtyInput = document.getElementById('orderQuantity');
   const summaryQty = document.getElementById('summaryQty');
   const summarySubtotal = document.getElementById('summarySubtotal');
+  const summaryDiscountRow = document.getElementById('summaryDiscountRow');
+  const summaryDiscountAmount = document.getElementById('summaryDiscountAmount');
   const summaryTotalAmount = document.getElementById('summaryTotalAmount');
 
   const qty = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
   const unitPrice = currentOrderProduct && currentOrderProduct.price ? parseFloat(currentOrderProduct.price) : 0;
+  const originalPrice = currentOrderProduct && currentOrderProduct.original_price ? parseFloat(currentOrderProduct.original_price) : 0;
+  const hasDiscount = originalPrice > unitPrice;
+
   const total = unitPrice * qty;
+  const originalTotal = originalPrice * qty;
+  const savings = hasDiscount ? (originalTotal - total) : 0;
 
   if (summaryQty) summaryQty.textContent = qty;
+
+  if (hasDiscount) {
+    if (summarySubtotal) summarySubtotal.textContent = `₹${originalTotal.toLocaleString('en-IN')}`;
+    if (summaryDiscountRow) summaryDiscountRow.style.display = 'flex';
+    if (summaryDiscountAmount) summaryDiscountAmount.textContent = `- ₹${savings.toLocaleString('en-IN')}`;
+  } else {
+    const formattedSubtotal = total > 0 ? `₹${total.toLocaleString('en-IN')}` : 'Price on Consultation';
+    if (summarySubtotal) summarySubtotal.textContent = formattedSubtotal;
+    if (summaryDiscountRow) summaryDiscountRow.style.display = 'none';
+  }
+
   const formattedTotal = total > 0 ? `₹${total.toLocaleString('en-IN')}` : 'Price on Consultation';
-  if (summarySubtotal) summarySubtotal.textContent = formattedTotal;
   if (summaryTotalAmount) summaryTotalAmount.textContent = formattedTotal;
 }
 
@@ -410,7 +370,23 @@ function openOrderModal(product = null) {
     if (banner) {
       banner.style.display = 'flex';
       if (nameEl) nameEl.textContent = product.name || 'Artisanal Gift';
-      if (priceEl) priceEl.textContent = product.price ? `₹${Number(product.price).toLocaleString('en-IN')}` : 'Bespoke';
+      const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
+      const discountPercent = product.discount_percent || (hasDiscount ? Math.round(((product.original_price - product.price) / product.original_price) * 100) : 0);
+      const discountBadge = product.discount_badge || (discountPercent ? `${discountPercent}% OFF` : '');
+
+      if (priceEl) {
+        if (hasDiscount) {
+          priceEl.innerHTML = `
+            <div class="order-price-cluster">
+              <span class="order-sale-price">₹${Number(product.price).toLocaleString('en-IN')}</span>
+              <del class="order-orig-price">₹${Number(product.original_price).toLocaleString('en-IN')}</del>
+              <span class="order-discount-badge">${discountBadge}</span>
+            </div>
+          `;
+        } else {
+          priceEl.textContent = product.price ? `₹${Number(product.price).toLocaleString('en-IN')}` : 'Bespoke';
+        }
+      }
     }
   } else {
     if (modalTitle) modalTitle.textContent = 'Complete Your Order';
@@ -738,7 +714,10 @@ if (customGiftForm) {
       openOrderSuccessModal(order, whatsappURL);
     } catch (err) {
       console.error('Custom gift submit error:', err);
-      alert('There was an issue submitting your customization request. Please try again or contact us.');
+      const userMsg = err && err.message
+        ? err.message
+        : 'There was an issue submitting your customization request.';
+      alert(userMsg + '\n\nPlease try again or contact us for assistance.');
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -902,8 +881,17 @@ if (orderDetailsForm) {
       message += `🛍️ *Item:* ${productName}\n`;
       message += `🔢 *Quantity:* ${quantity}\n`;
       if (unitPrice > 0) {
-        message += `💰 *Unit Price:* ₹${unitPrice.toLocaleString('en-IN')}\n`;
-        message += `💵 *Total Amount:* ₹${totalAmount.toLocaleString('en-IN')}\n`;
+        if (currentOrderProduct && currentOrderProduct.original_price && Number(currentOrderProduct.original_price) > unitPrice) {
+          const origPrice = Number(currentOrderProduct.original_price);
+          const savedTotal = (origPrice - unitPrice) * quantity;
+          const discountPercent = currentOrderProduct.discount_percent || Math.round(((origPrice - unitPrice) / origPrice) * 100);
+          message += `💰 *Unit Price:* ₹${unitPrice.toLocaleString('en-IN')} ~₹${origPrice.toLocaleString('en-IN')}~ (${discountPercent}% OFF)\n`;
+          message += `💵 *Total Amount:* ₹${totalAmount.toLocaleString('en-IN')}\n`;
+          message += `🎉 *Special Savings:* ₹${savedTotal.toLocaleString('en-IN')} Saved!\n`;
+        } else {
+          message += `💰 *Unit Price:* ₹${unitPrice.toLocaleString('en-IN')}\n`;
+          message += `💵 *Total Amount:* ₹${totalAmount.toLocaleString('en-IN')}\n`;
+        }
       }
       message += `💳 *Payment:* ${paymentLabel}\n`;
       message += `━━━━━━━━━━━━━━━━━━━━\n`;
@@ -927,7 +915,10 @@ if (orderDetailsForm) {
       openOrderSuccessModal(order, whatsappURL);
     } catch (err) {
       console.error('Order creation error:', err);
-      alert('There was a slight issue registering your order. Please try again or reach out to support.');
+      const userMsg = err && err.message
+        ? err.message
+        : 'There was an issue placing your order.';
+      alert(userMsg + '\n\nPlease try again or reach out to support.');
     } finally {
       if (orderSubmitBtn) {
         orderSubmitBtn.disabled = false;
@@ -948,25 +939,77 @@ window.addEventListener('keydown', (e) => {
     if (orderModal && orderModal.classList.contains('open')) closeOrderModal();
     if (customGiftModal && customGiftModal.classList.contains('open')) closeCustomModal();
     if (orderSuccessModal && orderSuccessModal.classList.contains('open')) closeOrderSuccessModal();
+    closeStoryViewerModal();
   }
 });
 
 // --------------------------------------------------------------------------
-// 5.5 Highlights & Specials Belt Engine (Left-to-Right Animated Showcase)
+// 5.5 Artisanal Video Stories Showcase Engine (Vertical Video Cards & Sliding)
 // --------------------------------------------------------------------------
+let storyViewerState = {
+  stories: [],
+  currentIndex: 0,
+  isMuted: true,
+  isPlaying: false
+};
+
 function initHighlightsBelt() {
   const section = document.getElementById('highlights-belt-section');
+  const viewport = document.getElementById('highlightsViewport');
   const track = document.getElementById('highlightsTrack');
   const titleEl = document.getElementById('highlightsSectionTitle');
   const pillEl = document.getElementById('highlightsPillText');
+  const prevBtn = document.getElementById('storyPrevBtn');
+  const nextBtn = document.getElementById('storyNextBtn');
+  const controlsWrap = section.querySelector('.highlights-header-controls');
 
   if (!section || !track) return;
 
-  function renderBelt() {
-    const config = getHighlightBeltConfig();
-    const products = getHighlightedProducts();
+  function updateLayoutAndArrows() {
+    if (!viewport || !track) return;
+    const storiesCount = track.children.length;
+    
+    // Check if cards actually overflow the container width
+    const hasOverflow = storiesCount > 1 && (viewport.scrollWidth > viewport.clientWidth + 10);
+    section.classList.toggle('has-overflow', hasOverflow);
+    track.classList.toggle('is-overflowing', hasOverflow);
 
-    const isVisible = !!(config && config.enabled !== false && products && products.length > 0);
+    // Auto-hide navigation arrows when all videos fit without scrolling (e.g. 1 or 2 videos)
+    if (controlsWrap) {
+      controlsWrap.style.display = hasOverflow ? 'flex' : 'none';
+    }
+
+    if (hasOverflow && prevBtn && nextBtn) {
+      const maxScroll = viewport.scrollWidth - viewport.clientWidth - 8;
+      const current = viewport.scrollLeft;
+      prevBtn.classList.toggle('is-disabled', current <= 8);
+      nextBtn.classList.toggle('is-disabled', current >= maxScroll);
+    }
+  }
+
+  // Smooth carousel arrow navigation
+  if (prevBtn && viewport) {
+    prevBtn.addEventListener('click', () => {
+      const scrollStep = Math.max(240, Math.floor(viewport.clientWidth * 0.75));
+      viewport.scrollBy({ left: -scrollStep, behavior: 'smooth' });
+    });
+  }
+  if (nextBtn && viewport) {
+    nextBtn.addEventListener('click', () => {
+      const scrollStep = Math.max(240, Math.floor(viewport.clientWidth * 0.75));
+      viewport.scrollBy({ left: scrollStep, behavior: 'smooth' });
+    });
+  }
+  if (viewport) {
+    viewport.addEventListener('scroll', updateLayoutAndArrows, { passive: true });
+    window.addEventListener('resize', updateLayoutAndArrows, { passive: true });
+  }
+
+  function renderStoriesBelt() {
+    const config = getHighlightBeltConfig();
+    const stories = getVideoStories(true);
+
+    const isVisible = !!(config && config.enabled !== false && stories && stories.length > 0);
 
     // Sync header navbar link visibility with belt state
     document.querySelectorAll('a[href="#highlights-belt-section"]').forEach(navLink => {
@@ -987,116 +1030,549 @@ function initHighlightsBelt() {
     section.classList.remove('is-hidden');
 
     if (titleEl && config.title) titleEl.textContent = config.title;
-    if (pillEl && config.badge) pillEl.textContent = config.badge;
+    if (pillEl && config.badge) pillEl.textContent = config.badge.replace(/^✨\s*/, '');
 
-    // Set belt duration for speed control
-    let durationSeconds = 35;
-    if (config.speed === 'slow') durationSeconds = 50;
-    else if (config.speed === 'fast') durationSeconds = 22;
-    track.style.setProperty('--belt-speed', `${durationSeconds}s`);
+    // Adapt layout classes based on exact number of videos business has added
+    section.setAttribute('data-story-count', stories.length);
+    section.classList.remove('has-single-story', 'has-two-stories', 'has-few-stories', 'has-many-stories');
+    if (stories.length === 1) {
+      section.classList.add('has-single-story');
+    } else if (stories.length === 2) {
+      section.classList.add('has-two-stories');
+    } else if (stories.length <= 4) {
+      section.classList.add('has-few-stories');
+    } else {
+      section.classList.add('has-many-stories');
+    }
 
     track.innerHTML = '';
 
-    // Repeat list to create an infinite, seamless loop from left to right
-    const repeatCount = products.length < 5 ? 3 : 2;
-    const itemsList = [];
-    for (let r = 0; r < repeatCount; r++) {
-      products.forEach((p, idx) => {
-        itemsList.push({ product: p, originalIndex: idx, copyIndex: r });
-      });
-    }
-
-    itemsList.forEach(({ product, originalIndex, copyIndex }) => {
-      const card = createHighlightBeltCard(product, `${originalIndex}-${copyIndex}`);
+    stories.forEach((story, idx) => {
+      const card = createVideoStoryCard(story, idx, stories);
       track.appendChild(card);
+    });
+
+    // Update navigation controls & layout state based on actual rendered dimensions
+    setTimeout(updateLayoutAndArrows, 60);
+    setTimeout(updateLayoutAndArrows, 250);
+
+    // Setup continuous autoplay
+    setupStoryCardsAutoplay(track);
+  }
+
+  renderStoriesBelt();
+
+  // Re-render when catalog or admin updates
+  window.addEventListener('tohfey_catalog_updated', renderStoriesBelt);
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'tohfey_highlight_belt_config' || e.key === 'tohfey_catalog_products') {
+      renderStoriesBelt();
+    }
+  });
+
+  // Setup Fullscreen Story Viewer Modal Events
+  initStoryViewerModal();
+}
+
+function createVideoStoryCard(story, storyIndex, allStories) {
+  const card = document.createElement('article');
+  card.className = 'video-story-card';
+  card.setAttribute('data-story-id', story.id);
+  card.setAttribute('data-story-index', storyIndex);
+  card.setAttribute('tabindex', '0');
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', `${story.title} - Tap to play`);
+
+  const rawBadge = story.badge || 'Reel';
+  const cleanBadge = rawBadge.replace(/^✨\s*/, '').trim() || 'Reel';
+  const hasLinkedProduct = !!(story.product_name || story.product_id);
+
+  let formattedPrice = '';
+  if (story.product_price) {
+    formattedPrice = `₹${Number(story.product_price).toLocaleString('en-IN')}`;
+  }
+
+  card.innerHTML = `
+    <div class="video-story-media-wrap">
+      <video class="video-story-player" 
+             src="${story.video_url}" 
+             poster="${story.poster_url || ''}"
+             playsinline 
+             webkit-playsinline 
+             muted 
+             loop 
+             autoplay 
+             preload="auto"></video>
+      <div class="video-story-overlay"></div>
+    </div>
+
+    <div class="video-story-top-row">
+      <span class="video-story-badge">${escapeHtml(cleanBadge)}</span>
+      <button type="button" class="video-story-sound-toggle" aria-label="Toggle Sound" title="Sound Mute/Unmute">
+        <svg class="sound-icon-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        <svg class="sound-icon-unmuted" style="display:none;" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+      </button>
+    </div>
+
+    <div class="video-story-bottom">
+      <h3 class="video-story-title">${escapeHtml(story.title)}</h3>
+      ${hasLinkedProduct ? `
+        <div class="video-story-pill" data-story-cta="${story.id}">
+          ${formattedPrice ? `<span class="video-story-price">${formattedPrice}</span><span class="video-story-sep">•</span>` : ''}
+          <span class="video-story-action">${escapeHtml(story.cta_text || 'Order This Tohfa')}</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </div>
+      ` : `
+        <div class="video-story-pill">
+          <span class="video-story-action">Watch Story</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </div>
+      `}
+    </div>
+  `;
+
+  const video = card.querySelector('.video-story-player');
+  const soundBtn = card.querySelector('.video-story-sound-toggle');
+  const mutedIcon = soundBtn ? soundBtn.querySelector('.sound-icon-muted') : null;
+  const unmutedIcon = soundBtn ? soundBtn.querySelector('.sound-icon-unmuted') : null;
+  const pillBtn = card.querySelector('.video-story-pill');
+
+  // Continuous background autoplay setup
+  if (video) {
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.autoplay = true;
+
+    const playVideoContinuous = () => {
+      const isModalOpen = document.getElementById('storyViewerModal')?.classList.contains('open');
+      if (isModalOpen) return;
+      const p = video.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    };
+
+    // Kick off autoplay immediately and keep playing
+    playVideoContinuous();
+    video.addEventListener('loadeddata', playVideoContinuous);
+    video.addEventListener('canplay', playVideoContinuous);
+    video.addEventListener('pause', () => {
+      setTimeout(playVideoContinuous, 50);
+    });
+
+    // In case strict browser policy delayed autoplay, unblock on first interaction anywhere
+    ['touchstart', 'pointerdown', 'scroll', 'click'].forEach(evt => {
+      window.addEventListener(evt, playVideoContinuous, { once: true, passive: true });
     });
   }
 
-  renderBelt();
+  // Sound toggle button on card
+  if (soundBtn && video) {
+    soundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      video.muted = !video.muted;
+      if (mutedIcon && unmutedIcon) {
+        mutedIcon.style.display = video.muted ? 'inline-block' : 'none';
+        unmutedIcon.style.display = video.muted ? 'none' : 'inline-block';
+      }
+    });
+  }
 
-  // Re-render when catalog or admin updates
-  window.addEventListener('tohfey_catalog_updated', renderBelt);
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'tohfey_catalog_products' || e.key === 'tohfey_highlight_belt_config') {
-      renderBelt();
+  // Pill click: if linked product, redirect smoothly to product card
+  if (pillBtn && hasLinkedProduct) {
+    pillBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      redirectToStoryProduct(story);
+    });
+  }
+
+  // Card click opens fullscreen story viewer
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('.video-story-sound-toggle')) return;
+    openStoryViewerModal(allStories, storyIndex);
+  });
+
+  // Keyboard accessibility
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openStoryViewerModal(allStories, storyIndex);
+    }
+  });
+
+  return card;
+}
+
+// Ensure all story preview videos play continuously
+function setupStoryCardsAutoplay(trackEl) {
+  const allVideos = trackEl.querySelectorAll('.video-story-player');
+
+  const playAll = () => {
+    const isModalOpen = document.getElementById('storyViewerModal')?.classList.contains('open');
+    if (isModalOpen) return;
+    allVideos.forEach(v => {
+      v.muted = true;
+      v.defaultMuted = true;
+      v.play().catch(() => {});
+    });
+  };
+
+  playAll();
+
+  // If user switches browser tabs and comes back, resume continuous play
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      playAll();
+    }
+  });
+
+  // Periodically check every 3s to guarantee all card videos are actively playing
+  setInterval(playAll, 3000);
+}
+
+// --------------------------------------------------------------------------
+// Fullscreen Luxury Story Viewer Modal Engine
+// --------------------------------------------------------------------------
+function initStoryViewerModal() {
+  const modal = document.getElementById('storyViewerModal');
+  const backdrop = document.getElementById('storyViewerBackdrop');
+  const closeBtn = document.getElementById('storyViewerCloseBtn');
+  const muteBtn = document.getElementById('storyViewerMuteBtn');
+  const prevBtn = document.getElementById('storyViewerPrevBtn');
+  const nextBtn = document.getElementById('storyViewerNextBtn');
+  const video = document.getElementById('storyViewerVideo');
+  const videoContainer = document.getElementById('storyVideoContainer');
+  const orderCtaBtn = document.getElementById('storyOrderCtaBtn');
+
+  if (!modal || !video) return;
+
+  if (backdrop) backdrop.addEventListener('click', closeStoryViewerModal);
+  if (closeBtn) closeBtn.addEventListener('click', closeStoryViewerModal);
+
+  if (muteBtn) {
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleStoryViewerMute();
+    });
+  }
+
+  if (prevBtn) {
+    prevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showPrevStory();
+    });
+  }
+
+  if (nextBtn) {
+    nextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showNextStory();
+    });
+  }
+
+  // Video tap navigation: left 30% goes prev, right 30% goes next, center pauses/unpauses
+  if (videoContainer) {
+    videoContainer.addEventListener('click', (e) => {
+      const rect = videoContainer.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const width = rect.width;
+
+      if (clickX < width * 0.3) {
+        showPrevStory();
+      } else if (clickX > width * 0.7) {
+        showNextStory();
+      } else {
+        toggleStoryPlayPause();
+      }
+    });
+  }
+
+  // Direct CTA click
+  if (orderCtaBtn) {
+    orderCtaBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const currentStory = storyViewerState.stories[storyViewerState.currentIndex];
+      if (currentStory) {
+        redirectToStoryProduct(currentStory);
+      }
+    });
+  }
+
+  // Linked Product card in viewer modal is also clickable to redirect
+  const viewerLinkedCard = document.getElementById('storyLinkedProductCard');
+  if (viewerLinkedCard) {
+    viewerLinkedCard.style.cursor = 'pointer';
+    viewerLinkedCard.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const currentStory = storyViewerState.stories[storyViewerState.currentIndex];
+      if (currentStory) {
+        redirectToStoryProduct(currentStory);
+      }
+    });
+  }
+
+  // Update progress bar as video plays
+  video.addEventListener('timeupdate', () => {
+    if (!video.duration) return;
+    const progressPct = (video.currentTime / video.duration) * 100;
+    const activeFill = document.querySelector(`.story-progress-segment[data-index="${storyViewerState.currentIndex}"] .story-progress-fill`);
+    if (activeFill) {
+      activeFill.style.width = `${progressPct}%`;
+    }
+  });
+
+  // When video completes, auto-advance to next story
+  video.addEventListener('ended', () => {
+    if (storyViewerState.currentIndex < storyViewerState.stories.length - 1) {
+      showNextStory();
+    } else {
+      // Loop back to first or close
+      storyViewerState.currentIndex = 0;
+      loadStoryIndex(0);
     }
   });
 }
 
-function createHighlightBeltCard(product, keySuffix = '') {
-  const card = document.createElement('article');
-  card.className = 'highlight-card';
-  card.setAttribute('data-product-id', product.id);
+function openStoryViewerModal(stories, startIndex = 0) {
+  const modal = document.getElementById('storyViewerModal');
+  if (!modal || !stories || stories.length === 0) return;
 
-  const mediaList = product.media && product.media.length > 0 ? product.media : [
-    { type: 'image', url: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80', caption: product.name }
-  ];
+  storyViewerState.stories = stories;
+  storyViewerState.currentIndex = Math.max(0, Math.min(startIndex, stories.length - 1));
 
-  const firstMedia = mediaList[0];
-  const isVideo = firstMedia.type === 'video';
-  const hasMultipleMedia = mediaList.length > 1;
-
-  const badgeText = product.highlight_badge || product.badge || 'Curator’s Pick';
-
-  let formattedPrice = '';
-  if (typeof product.price === 'number') {
-    formattedPrice = `₹${product.price.toLocaleString('en-IN')}`;
-  } else if (typeof product.price === 'string' && product.price.trim().startsWith('₹')) {
-    formattedPrice = product.price.trim();
-  } else {
-    formattedPrice = `₹${product.price || '0'}`;
-  }
-
-  card.innerHTML = `
-    <div class="highlight-card-media">
-      <span class="highlight-card-badge">✨ ${badgeText}</span>
-      ${hasMultipleMedia ? `<span class="highlight-media-pill">${mediaList.length} Slides</span>` : ''}
-      ${isVideo ? `
-        <video class="highlight-card-img" src="${firstMedia.url}" playsinline muted loop autoplay preload="metadata"></video>
-      ` : `
-        <img class="highlight-card-img" src="${firstMedia.url}" alt="${product.name}" loading="lazy" />
-      `}
-    </div>
-    <div class="highlight-card-content">
-      <div class="highlight-meta-row">
-        <span class="highlight-category-tag">${product.category || 'Tohfa Special'}</span>
-      </div>
-      <h3 class="highlight-product-title" title="${product.name}">${product.name}</h3>
-      <p class="highlight-product-desc">${product.description || 'Artisanal luxury creation crafted with bespoke care.'}</p>
-      <div class="highlight-bottom-row">
-        <div class="highlight-price-wrap">
-          <span>${formattedPrice}</span>
-        </div>
-        <button type="button" class="btn-highlight-order" data-order-product="${product.name}">
-          <span>Order Now</span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-        </button>
-      </div>
-    </div>
-  `;
-
-  // Clicking "Order Now" triggers the official Tohfey Order modal
-  const orderBtn = card.querySelector('.btn-highlight-order');
-  if (orderBtn) {
-    orderBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openOrderModal(product);
+  // Build top segmented progress bars
+  const progressWrap = document.getElementById('storyProgressBarWrap');
+  if (progressWrap) {
+    progressWrap.innerHTML = '';
+    stories.forEach((_, idx) => {
+      const segment = document.createElement('div');
+      segment.className = 'story-progress-segment';
+      segment.setAttribute('data-index', idx);
+      const fill = document.createElement('div');
+      fill.className = 'story-progress-fill';
+      segment.appendChild(fill);
+      progressWrap.appendChild(segment);
     });
   }
 
-  // Clicking card opens order modal
-  card.addEventListener('click', (e) => {
-    if (e.target.closest('.btn-highlight-order')) return;
-    openOrderModal(product);
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+
+  loadStoryIndex(storyViewerState.currentIndex);
+}
+
+function closeStoryViewerModal() {
+  const modal = document.getElementById('storyViewerModal');
+  const video = document.getElementById('storyViewerVideo');
+  if (!modal || !modal.classList.contains('open')) return;
+
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+
+  if (video) {
+    video.pause();
+    video.src = '';
+  }
+}
+
+function loadStoryIndex(index) {
+  const stories = storyViewerState.stories;
+  if (!stories || index < 0 || index >= stories.length) return;
+
+  storyViewerState.currentIndex = index;
+  const story = stories[index];
+
+  const titleEl = document.getElementById('storyViewerTitle');
+  const badgeEl = document.getElementById('storyViewerBadge');
+  const captionEl = document.getElementById('storyViewerCaption');
+  const video = document.getElementById('storyViewerVideo');
+  const videoContainer = document.getElementById('storyVideoContainer');
+  const linkedCard = document.getElementById('storyLinkedProductCard');
+  const prodNameEl = document.getElementById('storyProdName');
+  const prodPriceEl = document.getElementById('storyProdPrice');
+  const ctaBtnText = document.querySelector('#storyOrderCtaBtn span');
+
+  if (titleEl) titleEl.textContent = story.title || 'Artisanal Video Story';
+  if (badgeEl) badgeEl.textContent = story.badge || 'EXCLUSIVE REEL';
+  if (captionEl) {
+    captionEl.textContent = story.caption || '';
+    captionEl.style.display = story.caption ? 'block' : 'none';
+  }
+
+  // Update progress bars state
+  const segments = document.querySelectorAll('.story-progress-segment');
+  segments.forEach((seg, idx) => {
+    const fill = seg.querySelector('.story-progress-fill');
+    if (idx < index) {
+      seg.classList.add('completed');
+      if (fill) fill.style.width = '100%';
+    } else if (idx === index) {
+      seg.classList.remove('completed');
+      if (fill) fill.style.width = '0%';
+    } else {
+      seg.classList.remove('completed');
+      if (fill) fill.style.width = '0%';
+    }
   });
 
-  return card;
+  // Linked Product Card
+  if (linkedCard && (story.product_name || story.product_id)) {
+    linkedCard.style.display = 'flex';
+    if (prodNameEl) prodNameEl.textContent = story.product_name || 'Bespoke Creation';
+    if (prodPriceEl) {
+      prodPriceEl.textContent = story.product_price ? `₹${Number(story.product_price).toLocaleString('en-IN')}` : '';
+    }
+    if (ctaBtnText) {
+      ctaBtnText.textContent = `${story.cta_text || 'Order This Tohfa'} ✨`;
+    }
+  } else if (linkedCard) {
+    linkedCard.style.display = 'none';
+  }
+
+  // Load and play video
+  if (video) {
+    if (videoContainer) videoContainer.classList.remove('paused');
+    video.src = story.video_url;
+    video.poster = story.poster_url || '';
+    video.muted = storyViewerState.isMuted;
+    updateMuteIcons();
+
+    video.play().catch(() => {
+      // If unmuted autoplay was blocked by browser, fallback to muted
+      video.muted = true;
+      storyViewerState.isMuted = true;
+      updateMuteIcons();
+      video.play().catch(() => {});
+    });
+  }
+}
+
+function showNextStory() {
+  if (storyViewerState.currentIndex < storyViewerState.stories.length - 1) {
+    loadStoryIndex(storyViewerState.currentIndex + 1);
+  } else {
+    closeStoryViewerModal();
+  }
+}
+
+function showPrevStory() {
+  if (storyViewerState.currentIndex > 0) {
+    loadStoryIndex(storyViewerState.currentIndex - 1);
+  } else {
+    loadStoryIndex(0);
+  }
+}
+
+function toggleStoryPlayPause() {
+  const video = document.getElementById('storyViewerVideo');
+  const videoContainer = document.getElementById('storyVideoContainer');
+  if (!video) return;
+
+  if (video.paused) {
+    video.play();
+    if (videoContainer) videoContainer.classList.remove('paused');
+  } else {
+    video.pause();
+    if (videoContainer) videoContainer.classList.add('paused');
+  }
+}
+
+function toggleStoryViewerMute() {
+  const video = document.getElementById('storyViewerVideo');
+  if (!video) return;
+
+  storyViewerState.isMuted = !storyViewerState.isMuted;
+  video.muted = storyViewerState.isMuted;
+  updateMuteIcons();
+}
+
+function updateMuteIcons() {
+  const unmutedIcon = document.getElementById('storySoundIconUnmuted');
+  const mutedIcon = document.getElementById('storySoundIconMuted');
+  if (unmutedIcon && mutedIcon) {
+    unmutedIcon.style.display = storyViewerState.isMuted ? 'none' : 'inline';
+    mutedIcon.style.display = storyViewerState.isMuted ? 'inline' : 'none';
+  }
+}
+
+function redirectToStoryProduct(story) {
+  if (!story) return;
+
+  // 1. Close story viewer modal if open
+  closeStoryViewerModal();
+
+  const allProducts = getProducts();
+  let matchedProduct = null;
+
+  if (story.product_id) {
+    matchedProduct = allProducts.find(p => p.id === story.product_id);
+  }
+  if (!matchedProduct && story.product_name) {
+    const targetName = story.product_name.toLowerCase().trim();
+    matchedProduct = allProducts.find(p => (p.name || '').toLowerCase().trim() === targetName) ||
+                     allProducts.find(p => (p.name || '').toLowerCase().includes(targetName) || targetName.includes((p.name || '').toLowerCase()));
+  }
+
+  if (matchedProduct) {
+    // When user clicks Buy Now / Order on a story, filter the menu so ONLY that product appears (just like searching for it)
+    activeFeaturedProductId = matchedProduct.id;
+    activeSearchQuery = matchedProduct.name;
+    activeCategoryFilter = 'All';
+    isDiscountFilterActive = false;
+
+    // Sync navbar search input
+    const navSearchInput = document.getElementById('navbarSearchInput');
+    const navSearchClearBtn = document.getElementById('navbarSearchClearBtn');
+    if (navSearchInput) navSearchInput.value = matchedProduct.name;
+    if (navSearchClearBtn) navSearchClearBtn.style.display = 'flex';
+
+    // Clear active search pills
+    const navSearchPills = document.querySelectorAll('#navbarSearchPills .nav-search-pill');
+    navSearchPills.forEach(pill => pill.classList.remove('active'));
+
+    renderCategoryTabs();
+    renderProducts();
+
+    // Smooth scroll down to the menu section
+    const menuSection = document.getElementById('menu-section');
+    if (menuSection) {
+      menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } else {
+    // Graceful fallback: navigate to curated menu offerings
+    const menuSection = document.getElementById('menu-section');
+    if (menuSection) {
+      menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+}
+
+function triggerStoryOrder(story) {
+  redirectToStoryProduct(story);
 }
 
 // --------------------------------------------------------------------------
 // 6. Interactive Curated Menu & Multi-Media Carousel Engine
 // --------------------------------------------------------------------------
 let activeCategoryFilter = 'All';
+let activeSearchQuery = '';
+let isDiscountFilterActive = false;
+let activeFeaturedProductId = null;
+let searchDebounceTimer = null;
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
 
 function initCatalogMenu() {
   const categoryTabsContainer = document.getElementById('categoryTabs');
@@ -1105,6 +1581,7 @@ function initCatalogMenu() {
 
   renderCategoryTabs();
   renderProducts();
+  initProductSearch();
 
   // Listen for storage / catalog update events from the Admin Portal
   window.addEventListener('tohfey_catalog_updated', () => {
@@ -1158,8 +1635,9 @@ function renderCategoryTabs() {
   tabsContainer.querySelectorAll('.category-tab').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetCat = btn.getAttribute('data-cat');
-      if (targetCat === activeCategoryFilter) return;
+      if (targetCat === activeCategoryFilter && !activeFeaturedProductId) return;
 
+      activeFeaturedProductId = null;
       activeCategoryFilter = targetCat;
       renderCategoryTabs();
 
@@ -1179,29 +1657,317 @@ function renderCategoryTabs() {
   });
 }
 
+function resetAllCatalogFilters() {
+  activeFeaturedProductId = null;
+  activeCategoryFilter = 'All';
+  activeSearchQuery = '';
+  isDiscountFilterActive = false;
+
+  const navSearchInput = document.getElementById('navbarSearchInput');
+  const navSearchClearBtn = document.getElementById('navbarSearchClearBtn');
+  if (navSearchInput) navSearchInput.value = '';
+  if (navSearchClearBtn) navSearchClearBtn.style.display = 'none';
+
+  const navSearchPills = document.querySelectorAll('#navbarSearchPills .nav-search-pill');
+  navSearchPills.forEach(pill => pill.classList.remove('active'));
+
+  renderCategoryTabs();
+  renderProducts();
+}
+
+function initProductSearch() {
+  const navbar = document.getElementById('navbar');
+  const navbarSearchWrapper = document.getElementById('navbarSearchWrapper');
+  const navSearchInput = document.getElementById('navbarSearchInput');
+  const navSearchClearBtn = document.getElementById('navbarSearchClearBtn');
+  const navSearchCloseBtn = document.getElementById('navbarSearchCloseBtn');
+  const navSearchPills = document.getElementById('navbarSearchPills');
+  const navSearchBtn = document.getElementById('navSearchBtn');
+  const resetFiltersBtn = document.getElementById('resetCatalogFiltersBtn');
+
+  function openNavbarSearch() {
+    if (!navbar) return;
+    navbar.classList.add('search-active');
+    if (navbarSearchWrapper) navbarSearchWrapper.setAttribute('aria-hidden', 'false');
+    if (navSearchInput) {
+      setTimeout(() => navSearchInput.focus(), 60);
+    }
+  }
+
+  function closeNavbarSearch() {
+    if (!navbar) return;
+    navbar.classList.remove('search-active');
+    if (navbarSearchWrapper) navbarSearchWrapper.setAttribute('aria-hidden', 'true');
+    if (navSearchInput) navSearchInput.blur();
+  }
+
+  // Open transformed navbar search on search button click
+  if (navSearchBtn) {
+    navSearchBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openNavbarSearch();
+    });
+  }
+
+  // Close search button click
+  if (navSearchCloseBtn) {
+    navSearchCloseBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeNavbarSearch();
+    });
+  }
+
+  // Click outside navbar to dismiss search mode
+  document.addEventListener('click', (e) => {
+    if (navbar && navbar.classList.contains('search-active')) {
+      if (!navbar.contains(e.target)) {
+        closeNavbarSearch();
+      }
+    }
+  });
+
+  // Real-time search with input debounce
+  if (navSearchInput) {
+    navSearchInput.addEventListener('input', (e) => {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        activeFeaturedProductId = null;
+        activeSearchQuery = e.target.value.trim();
+
+        if (navSearchClearBtn) {
+          navSearchClearBtn.style.display = activeSearchQuery.length > 0 ? 'flex' : 'none';
+        }
+
+        // Sync pill active states with typed search query
+        if (navSearchPills) {
+          navSearchPills.querySelectorAll('.nav-search-pill[data-query]').forEach(pill => {
+            const q = pill.getAttribute('data-query');
+            if (q && activeSearchQuery.toLowerCase() === q.toLowerCase()) {
+              pill.classList.add('active');
+            } else {
+              pill.classList.remove('active');
+            }
+          });
+        }
+
+        renderProducts();
+      }, 90);
+    });
+
+    // Keyboard handlers inside search input
+    navSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (navSearchInput.value || activeSearchQuery) {
+          navSearchInput.value = '';
+          activeSearchQuery = '';
+          if (navSearchClearBtn) navSearchClearBtn.style.display = 'none';
+          if (navSearchPills) {
+            navSearchPills.querySelectorAll('.nav-search-pill[data-query]').forEach(c => c.classList.remove('active'));
+          }
+          renderProducts();
+        }
+        closeNavbarSearch();
+      } else if (e.key === 'Enter') {
+        // Pressing Enter navigates smoothly to results in menu section
+        const menuSection = document.getElementById('menu-section');
+        if (menuSection) {
+          menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+  }
+
+  // Clear button click
+  if (navSearchClearBtn) {
+    navSearchClearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activeFeaturedProductId = null;
+      activeSearchQuery = '';
+      if (navSearchInput) {
+        navSearchInput.value = '';
+        navSearchInput.focus();
+      }
+      navSearchClearBtn.style.display = 'none';
+      if (navSearchPills) {
+        navSearchPills.querySelectorAll('.nav-search-pill[data-query]').forEach(c => c.classList.remove('active'));
+      }
+      renderProducts();
+    });
+  }
+
+  // Reset all filters button in catalog status bar
+  if (resetFiltersBtn) {
+    resetFiltersBtn.addEventListener('click', resetAllCatalogFilters);
+  }
+
+  // Quick Trending Pills in Navbar
+  if (navSearchPills) {
+    navSearchPills.addEventListener('click', (e) => {
+      const pill = e.target.closest('.nav-search-pill');
+      if (!pill) return;
+
+      const isDiscountPill = pill.getAttribute('data-filter') === 'discount';
+      if (isDiscountPill) {
+        activeFeaturedProductId = null;
+        isDiscountFilterActive = !isDiscountFilterActive;
+        pill.classList.toggle('active', isDiscountFilterActive);
+        renderProducts();
+
+        const menuSection = document.getElementById('menu-section');
+        if (menuSection) {
+          menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
+
+      const queryVal = pill.getAttribute('data-query');
+      if (queryVal) {
+        activeFeaturedProductId = null;
+        if (activeSearchQuery.toLowerCase() === queryVal.toLowerCase()) {
+          // Toggle off if clicked again
+          activeSearchQuery = '';
+          if (navSearchInput) navSearchInput.value = '';
+          if (navSearchClearBtn) navSearchClearBtn.style.display = 'none';
+          pill.classList.remove('active');
+        } else {
+          // Activate this search pill
+          activeSearchQuery = queryVal;
+          if (navSearchInput) navSearchInput.value = queryVal;
+          if (navSearchClearBtn) navSearchClearBtn.style.display = 'flex';
+          navSearchPills.querySelectorAll('.nav-search-pill[data-query]').forEach(c => c.classList.remove('active'));
+          pill.classList.add('active');
+        }
+        renderProducts();
+
+        const menuSection = document.getElementById('menu-section');
+        if (menuSection) {
+          menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+  }
+
+  // Global keyboard shortcut: '/' transforms navbar into search bar
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+      e.preventDefault();
+      openNavbarSearch();
+    }
+  });
+}
+
 function renderProducts() {
   const productsGrid = document.getElementById('productsGrid');
   const catalogCountEl = document.getElementById('catalogCount');
+  const navSearchClearBtn = document.getElementById('navbarSearchClearBtn');
+  const catalogResetWrap = document.getElementById('catalogResetWrap');
   if (!productsGrid) return;
 
   const allProducts = getProducts();
-  const filteredProducts = activeCategoryFilter === 'All' 
-    ? allProducts 
-    : allProducts.filter(p => p.category?.toLowerCase() === activeCategoryFilter.toLowerCase());
+  const normalizedQuery = (activeSearchQuery || '').toLowerCase().trim();
+
+  // Filter products by Category, Discount offer, and Search query
+  const filteredProducts = allProducts.filter(product => {
+    // 0. Only show selected product if user clicked buy now from story
+    if (activeFeaturedProductId) {
+      return product.id === activeFeaturedProductId;
+    }
+
+    // 1. Category Filter
+    if (activeCategoryFilter !== 'All') {
+      if (product.category?.toLowerCase() !== activeCategoryFilter.toLowerCase()) {
+        return false;
+      }
+    }
+
+    // 2. Discount Filter (Special Offers)
+    if (isDiscountFilterActive) {
+      const hasDiscount = (product.discount_percent && Number(product.discount_percent) > 0) ||
+                          (product.original_price && Number(product.original_price) > Number(product.price)) ||
+                          (product.discount_badge && product.discount_badge.trim().length > 0);
+      if (!hasDiscount) return false;
+    }
+
+    // 3. Search Query Filter across name, category, description, and badges
+    if (normalizedQuery) {
+      const name = (product.name || '').toLowerCase();
+      const cat = (product.category || '').toLowerCase();
+      const desc = (product.description || '').toLowerCase();
+      const badge = (product.badge || '').toLowerCase();
+      const discBadge = (product.discount_badge || '').toLowerCase();
+
+      const queryTerms = normalizedQuery.split(/\s+/).filter(Boolean);
+      const isMatch = queryTerms.every(term => 
+        name.includes(term) ||
+        cat.includes(term) ||
+        desc.includes(term) ||
+        badge.includes(term) ||
+        discBadge.includes(term)
+      );
+      if (!isMatch) return false;
+    }
+
+    return true;
+  });
+
+  // Toggle navbar search clear button
+  if (navSearchClearBtn) {
+    navSearchClearBtn.style.display = (normalizedQuery.length > 0 || activeFeaturedProductId) ? 'flex' : 'none';
+  }
+
+  // Toggle reset filters bar in menu section
+  const isFiltered = activeCategoryFilter !== 'All' || normalizedQuery.length > 0 || isDiscountFilterActive || !!activeFeaturedProductId;
+  if (catalogResetWrap) {
+    catalogResetWrap.style.display = isFiltered ? 'flex' : 'none';
+  }
 
   // Update count indicator
   if (catalogCountEl) {
     const count = filteredProducts.length;
-    catalogCountEl.textContent = `Showing ${count} ${count === 1 ? 'curated piece' : 'curated pieces'} ${activeCategoryFilter !== 'All' ? `in ${activeCategoryFilter}` : 'across all collections'}`;
+    let countText = '';
+    if (activeFeaturedProductId) {
+      const selected = allProducts.find(p => p.id === activeFeaturedProductId);
+      countText = `Showing selected tohfa: "${selected ? selected.name : activeSearchQuery}"`;
+    } else if (normalizedQuery) {
+      countText = `Found ${count} ${count === 1 ? 'gift' : 'gifts'} matching "${activeSearchQuery}"`;
+      if (isDiscountFilterActive) countText += ' on special offer';
+      if (activeCategoryFilter !== 'All') countText += ` in ${activeCategoryFilter}`;
+    } else if (isDiscountFilterActive) {
+      countText = `Showing ${count} special offer ${count === 1 ? 'curation' : 'curations'}${activeCategoryFilter !== 'All' ? ` in ${activeCategoryFilter}` : ' across all collections'}`;
+    } else {
+      countText = `Showing ${count} ${count === 1 ? 'curated piece' : 'curated pieces'} ${activeCategoryFilter !== 'All' ? `in ${activeCategoryFilter}` : 'across all collections'}`;
+    }
+    catalogCountEl.textContent = countText;
   }
 
+  // Zero results handling
   if (filteredProducts.length === 0) {
-    productsGrid.innerHTML = `
-      <div class="empty-catalog-box">
-        <h3>No items currently in this curation</h3>
-        <p>Our artisans are crafting new pieces for this collection. Please check back soon or consult our concierge.</p>
-      </div>
-    `;
+    if (normalizedQuery || isDiscountFilterActive) {
+      const escapedQuery = escapeHtml(activeSearchQuery || 'your criteria');
+      productsGrid.innerHTML = `
+        <div class="empty-catalog-box empty-search-box">
+          <div class="empty-search-icon">🔍</div>
+          <h3>No gifts found matching "${escapedQuery}"</h3>
+          <p>We couldn't find any curated gifts matching your search. Try a broader term like <em>Velvet</em>, <em>Roses</em>, or explore all our bespoke collections.</p>
+          <button type="button" class="btn btn-primary btn-reset-empty-search" id="emptySearchResetBtn" style="margin-top: 10px;">
+            Clear Search &amp; View All Offerings
+          </button>
+        </div>
+      `;
+      const emptyResetBtn = document.getElementById('emptySearchResetBtn');
+      if (emptyResetBtn) {
+        emptyResetBtn.addEventListener('click', resetAllCatalogFilters);
+      }
+    } else {
+      productsGrid.innerHTML = `
+        <div class="empty-catalog-box">
+          <h3>No items currently in this curation</h3>
+          <p>Our artisans are crafting new pieces for this collection. Please check back soon or consult our concierge.</p>
+        </div>
+      `;
+    }
     return;
   }
 
@@ -1218,6 +1984,7 @@ function renderProducts() {
 function createProductCard(product) {
   const card = document.createElement('article');
   card.className = 'product-card';
+  card.id = `product-${product.id}`;
   card.setAttribute('data-product-id', product.id);
 
   const mediaList = product.media && product.media.length > 0 ? product.media : [
@@ -1268,22 +2035,38 @@ function createProductCard(product) {
     </button>
   ` : '';
 
-  // Badge Corner
+  // Badge Corner (Promotional Badge e.g. Best Seller)
   const badgeHtml = product.badge ? `<span class="product-badge-corner">${product.badge}</span>` : '';
 
-  // Formatted Price with Clean Semantic Tags
-  let formattedPriceHtml = '';
+  // Discount Processing
+  const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
+  const discountPercent = product.discount_percent || (hasDiscount ? Math.round(((product.original_price - product.price) / product.original_price) * 100) : 0);
+  const discountBadge = product.discount_badge || (discountPercent ? `${discountPercent}% OFF` : '');
+  const savingsAmount = hasDiscount ? (Number(product.original_price) - Number(product.price)) : 0;
+
+  // Eye-catching Floating Discount Ribbon on Product Image
+  const discountRibbonHtml = hasDiscount ? `
+    <span class="product-discount-ribbon" title="${discountBadge} Special Offer">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      ${discountBadge}
+    </span>
+  ` : '';
+
+  let priceValStr = '';
   if (typeof product.price === 'number') {
-    formattedPriceHtml = `<span class="price-currency">₹</span><span class="price-val">${product.price.toLocaleString('en-IN')}</span>`;
+    priceValStr = product.price.toLocaleString('en-IN');
   } else if (typeof product.price === 'string' && product.price.trim().startsWith('₹')) {
-    formattedPriceHtml = `<span class="price-currency">₹</span><span class="price-val">${product.price.trim().slice(1).trim()}</span>`;
+    priceValStr = product.price.trim().slice(1).trim();
   } else {
-    formattedPriceHtml = `<span class="price-currency">₹</span><span class="price-val">${product.price || '0'}</span>`;
+    priceValStr = product.price || '0';
   }
+
+  const origStr = hasDiscount ? Number(product.original_price).toLocaleString('en-IN') : '';
 
   card.innerHTML = `
     <div class="product-media-container">
       ${badgeHtml}
+      ${discountRibbonHtml}
       <div class="product-media-track">
         ${slidesHtml}
       </div>
@@ -1293,10 +2076,25 @@ function createProductCard(product) {
     <div class="product-info">
       <div class="product-meta-top">
         <span class="product-category-tag">${product.category || 'Tohfey Exclusive'}</span>
-        <span class="product-price">${formattedPriceHtml}</span>
+        ${hasDiscount ? `<span class="product-save-badge">Save ₹${savingsAmount.toLocaleString('en-IN')}</span>` : ''}
       </div>
-      <h3 class="product-title">${product.name}</h3>
+      <h3 class="product-title" title="${product.name}">${product.name}</h3>
       <p class="product-desc">${product.description || ''}</p>
+      
+      <div class="product-pricing-section ${hasDiscount ? 'has-discount' : ''}">
+        <div class="pricing-primary-cluster">
+          <span class="product-price">
+            <span class="price-currency">₹</span><span class="price-val">${priceValStr}</span>
+          </span>
+          ${hasDiscount ? `
+            <span class="product-original-price">
+              <span class="price-currency">₹</span><del>${origStr}</del>
+            </span>
+          ` : ''}
+        </div>
+        ${hasDiscount ? `<span class="product-discount-pill">${discountBadge}</span>` : ''}
+      </div>
+
       <div class="product-actions">
         <button class="btn-card-order" data-order-product="${product.name}">
           <span>Buy Now</span>
@@ -1493,23 +2291,54 @@ function initDesktopModeHint() {
   window.addEventListener('scroll', onScroll, { passive: true });
 }
 
+function initHeroQuickPills() {
+  const pills = document.querySelectorAll('.hero-quick-pill');
+  if (!pills.length) return;
+
+  pills.forEach(pill => {
+    pill.addEventListener('click', (e) => {
+      e.preventDefault();
+      const targetCat = pill.getAttribute('data-cat') || 'All';
+      
+      pills.forEach(p => p.classList.toggle('active', p === pill));
+
+      // Trigger matching category tab in catalog
+      const targetTab = document.querySelector(`.category-tab[data-cat="${targetCat}"]`);
+      if (targetTab) {
+        targetTab.click();
+      }
+
+      // Smooth scroll to catalog section
+      const menuSection = document.getElementById('menu-section');
+      if (menuSection) {
+        const navOffset = 64;
+        const targetPos = menuSection.getBoundingClientRect().top + window.scrollY - navOffset;
+        window.scrollTo({ top: targetPos, behavior: 'smooth' });
+      }
+    });
+  });
+
+  const exploreBtn = document.getElementById('heroExploreBtn');
+  if (exploreBtn) {
+    exploreBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const menuSection = document.getElementById('menu-section');
+      if (menuSection) {
+        const navOffset = 64;
+        const targetPos = menuSection.getBoundingClientRect().top + window.scrollY - navOffset;
+        window.scrollTo({ top: targetPos, behavior: 'smooth' });
+      }
+    });
+  }
+}
+
 // --------------------------------------------------------------------------
 // 8. Initialization
 // --------------------------------------------------------------------------
-resizeCanvas();
-calculateCenterOffset();
-updateScrollProgress();
-preloadImages();
-requestAnimationFrame(animLoop);
+initHeroSlider();
+initHeroQuickPills();
 initHighlightsBelt();
 initCatalogMenu();
 initMobileMenu();
-initDesktopModeHint();
 
-if (document.fonts) {
-  document.fonts.ready.then(() => {
-    calculateCenterOffset();
-    updateScrollProgress();
-  });
-}
 
