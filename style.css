@@ -434,13 +434,18 @@ body {
 .hero-slider-section {
   position: relative;
   width: 100%;
-  height: 72vh;
-  min-height: 480px;
-  max-height: 740px;
+  height: 100vh;
+  min-height: 100vh;
+  max-height: none;
   background-color: #F8F3EC;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* Hide mobile-specific action card on desktop view */
+.mobile-hero-cta {
+  display: none !important;
 }
 
 .hero-slider-container {
@@ -485,9 +490,8 @@ body {
   object-position: center center;
   display: block;
   pointer-events: none;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  transform: translateZ(0);
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: high-quality;
 }
 
 /* Subtle luxury warm vignette on the corners */
@@ -853,14 +857,53 @@ body {
   color: var(--text-light);
 }
 
-/* CTA Section */
+/* CTA Section (Desktop Bottom Banner) */
 .cta-section {
-  padding: 44px 0 60px;
+  padding: 80px 0;
   background: var(--bg-primary);
 }
 
-.cta-box.luxury-card,
 .cta-box {
+  background: linear-gradient(135deg, #241C18 0%, #3B2E27 100%);
+  border-radius: var(--radius-lg);
+  padding: 70px 48px;
+  text-align: center;
+  color: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+
+.cta-decorative-circle {
+  position: absolute;
+  width: 400px;
+  height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(197, 145, 96, 0.15) 0%, transparent 70%);
+  top: -150px;
+  right: -100px;
+  pointer-events: none;
+}
+
+.cta-box .cta-title {
+  font-family: var(--font-serif);
+  font-size: 3rem;
+  font-weight: 400;
+  color: #FFFFFF;
+  margin-bottom: 16px;
+  letter-spacing: -0.01em;
+}
+
+.cta-box .cta-desc {
+  font-size: 1.15rem;
+  color: rgba(255, 255, 255, 0.8);
+  max-width: 580px;
+  margin: 0 auto 36px;
+  line-height: 1.7;
+}
+
+/* Mobile Hero Card Specific Styles */
+.mobile-hero-cta .cta-box.luxury-card {
   background: linear-gradient(145deg, #FFFDFB 0%, #F9F3EA 100%);
   border: 1px solid rgba(212, 175, 125, 0.42);
   border-radius: var(--radius-lg);
@@ -870,6 +913,24 @@ body {
   position: relative;
   overflow: hidden;
   box-shadow: 0 16px 40px rgba(160, 115, 75, 0.08), 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.mobile-hero-cta .cta-title {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 3.8vw, 2.7rem);
+  font-weight: 600;
+  color: #1A120E;
+  margin-bottom: 10px;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.mobile-hero-cta .cta-desc {
+  font-size: 1.02rem;
+  color: #5C483D;
+  max-width: 540px;
+  margin: 0 auto 26px;
+  line-height: 1.6;
 }
 
 .cta-badge.luxury-kicker,
@@ -894,24 +955,6 @@ body {
   color: #BA7B42;
   font-size: 0.7rem;
   line-height: 1;
-}
-
-.cta-title {
-  font-family: var(--font-serif);
-  font-size: clamp(2rem, 3.8vw, 2.7rem);
-  font-weight: 600;
-  color: #1A120E;
-  margin-bottom: 10px;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-}
-
-.cta-desc {
-  font-size: 1.02rem;
-  color: #5C483D;
-  max-width: 540px;
-  margin: 0 auto 26px;
-  line-height: 1.6;
 }
 
 .cta-actions {
@@ -2025,10 +2068,8 @@ body {
     object-fit: cover;
     object-position: center center;
     border-radius: 0 !important;
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    transform: translateZ(0);
     image-rendering: -webkit-optimize-contrast;
+    image-rendering: high-quality;
   }
 
   /* Compact, luxury indicators on mobile */
@@ -2090,8 +2131,15 @@ body {
     display: none !important;
   }
 
+  /* Hide duplicate desktop bottom CTA on mobile */
+  .desktop-cta-section {
+    display: none !important;
+  }
+
   /* Refined, Professional CTA Action Hub on Mobile (User-Centric & Architectural) */
+  .mobile-hero-cta,
   .top-showcase-wrapper .cta-section {
+    display: block !important;
     padding: 14px 12px 18px;
     background: transparent;
     width: 100%;
@@ -2101,11 +2149,14 @@ body {
     flex-shrink: 0;
   }
 
+  .mobile-hero-cta .container,
   .top-showcase-wrapper .cta-section .container {
     padding: 0;
     max-width: 100%;
   }
 
+  .mobile-hero-cta .cta-box.luxury-card,
+  .mobile-hero-cta .cta-box,
   .top-showcase-wrapper .cta-box.luxury-card,
   .top-showcase-wrapper .cta-box {
     background: linear-gradient(180deg, #FFFFFF 0%, #FDFBF8 45%, #FAF4EA 100%) !important;

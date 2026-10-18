@@ -130,32 +130,48 @@
     </div>
   </header>
 
-  <!-- Top Experience Showcase: Hero Slider + Immediate "Ready to Gift" CTA -->
-  <section class="top-showcase-wrapper" id="unboxing-section" aria-label="Tales of Tohfey Experience">
+  <!-- Top Experience Showcase: Hero Slider (Desktop: 100vh Fullscreen; Mobile: 16:9 + Action Card) -->
+  <div class="top-showcase-wrapper" id="unboxing-section" aria-label="Tales of Tohfey Experience">
     <!-- Hero Showcase Slider Section (Swipeable Showcase) -->
-    <div class="hero-slider-section" aria-label="Tales of Tohfey Hero Showcase">
+    <section class="hero-slider-section" aria-label="Tales of Tohfey Hero Showcase">
       <div class="hero-slider-container" id="heroSliderContainer">
         <div class="hero-slider-track" id="heroSliderTrack">
           <!-- Slide 1: Primary Hero Image (Active on Mobile and Desktop) -->
           <div class="hero-slide active" data-slide-index="0" aria-label="Slide 1 of 2: Tales of Tohfey — Your Destination for Personalised Gifting">
-            <img 
-              src="./hero-slide-1.png" 
-              alt="Tales of Tohfey — Your Destination for Personalised Gifting. Wedding details, birthday gifts and keepsakes made just for you." 
-              class="hero-slide-img" 
-              loading="eager" 
-              fetchpriority="high"
-              draggable="false"
-            >
+            <picture class="hero-picture">
+              <!-- Mobile Retina 3x/2x sharp sources for phone displays -->
+              <source media="(max-width: 768px)" type="image/webp" srcset="./hero-slide-1-mobile.webp">
+              <source media="(max-width: 768px)" type="image/png" srcset="./hero-slide-1-mobile.png">
+              <!-- Desktop Full HD sources -->
+              <source type="image/webp" srcset="./hero-slide-1.webp">
+              <img 
+                src="./hero-slide-1.png" 
+                alt="Tales of Tohfey — Your Destination for Personalised Gifting. Wedding details, birthday gifts and keepsakes made just for you." 
+                class="hero-slide-img" 
+                loading="eager" 
+                fetchpriority="high"
+                decoding="sync"
+                draggable="false"
+              >
+            </picture>
           </div>
           <!-- Slide 2: More Than Just Gifts (Active with swipe on mobile and desktop) -->
           <div class="hero-slide" data-slide-index="1" aria-label="Slide 2 of 2: Tales of Tohfey — More Than Just Gifts">
-            <img 
-              src="./hero-slide-2.png" 
-              alt="Tales of Tohfey — More Than Just Gifts. Thoughtful surprises for the people who make your story special." 
-              class="hero-slide-img" 
-              loading="lazy"
-              draggable="false"
-            >
+            <picture class="hero-picture">
+              <!-- Mobile Retina 3x/2x sharp sources for phone displays -->
+              <source media="(max-width: 768px)" type="image/webp" srcset="./hero-slide-2-mobile.webp">
+              <source media="(max-width: 768px)" type="image/png" srcset="./hero-slide-2-mobile.png">
+              <!-- Desktop Full HD sources -->
+              <source type="image/webp" srcset="./hero-slide-2.webp">
+              <img 
+                src="./hero-slide-2.png" 
+                alt="Tales of Tohfey — More Than Just Gifts. Thoughtful surprises for the people who make your story special." 
+                class="hero-slide-img" 
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+              >
+            </picture>
           </div>
         </div>
 
@@ -177,11 +193,19 @@
           <button type="button" class="hero-indicator-dot active" data-slide-to="0" role="tab" aria-selected="true" aria-label="Slide 1: Destination for Personalised Gifting"></button>
           <button type="button" class="hero-indicator-dot" data-slide-to="1" role="tab" aria-selected="false" aria-label="Slide 2: More Than Just Gifts"></button>
         </div>
-      </div>
-    </div>
 
-    <!-- User-Centric Hero Action & Quick Discovery Section -->
-    <div class="cta-section" id="customize-cta">
+        <!-- Floating Explore Menu Action (Desktop) -->
+        <a href="#menu-section" class="hero-scroll-down-btn" id="heroExploreBtn" aria-label="Scroll to Curated Menu">
+          <span>Explore Menu</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- Mobile-Only Hero Action & Quick Discovery Section (Hidden on Desktop) -->
+    <div class="mobile-hero-cta" id="mobileHeroCta" aria-label="Quick Gift Actions">
       <div class="container">
         <div class="cta-box luxury-card">
           <div class="cta-badge luxury-kicker">
@@ -194,14 +218,14 @@
           
           <!-- Dual User-Centric Action Buttons -->
           <div class="cta-actions">
-            <a href="#menu-section" class="btn btn-outline hero-explore-btn" id="heroExploreBtn">
+            <a href="#menu-section" class="btn btn-outline hero-explore-btn" id="mobileHeroExploreBtn">
               <span>Explore Gifts</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <polyline points="19 12 12 19 5 12"></polyline>
               </svg>
             </a>
-            <button type="button" class="btn btn-primary cta-order-btn" id="orderNowBtn">
+            <button type="button" class="btn btn-primary cta-order-btn" id="mobileOrderNowBtn">
               <span>Customize Your Gift</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -239,7 +263,7 @@
         </div>
       </div>
     </div>
-  </section>
+  </div>
  
   <!-- Curated Products Menu Section (with integrated Highlights Belt) -->
   <section class="section menu-section" id="menu-section">
@@ -350,6 +374,21 @@
 
 
 
+
+  <!-- Call to Action Banner (Desktop / Main) -->
+  <section class="section cta-section desktop-cta-section" id="customize-cta">
+    <div class="container">
+      <div class="cta-box">
+        <div class="cta-decorative-circle"></div>
+        <span class="sub-heading light">MAKE SOMEONE SMILE TODAY</span>
+        <h2 class="cta-title">Ready To Gift An Unforgettable Moment?</h2>
+        <p class="cta-desc">Customize your Tohfey gift box today with tailored gifts, custom polaroids, and hand-written letters.</p>
+        <div class="cta-actions">
+          <button class="btn btn-primary btn-large" id="orderNowBtn">Customize your Gift</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Footer -->
   <footer class="footer">

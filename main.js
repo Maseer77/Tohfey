@@ -425,8 +425,9 @@ function closeCustomModal() {
 }
 
 // "Customize your Gift" & "Curate a Tohfa" buttons trigger the Bespoke Custom Gift Modal
-[orderNowBtn, navCtaBtn].forEach(btn => {
-  if (btn) btn.addEventListener('click', (e) => {
+const allOrderNowButtons = document.querySelectorAll('#orderNowBtn, #mobileOrderNowBtn, .cta-order-btn, .nav-cta');
+allOrderNowButtons.forEach(btn => {
+  btn.addEventListener('click', (e) => {
     e.preventDefault();
     openCustomModal();
   });
