@@ -608,6 +608,100 @@
       font-size: 17px;
     }
 
+    /* Multi-Item Order Products Showcase */
+    .track-items-section {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(228, 168, 83, 0.25);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+
+    .track-items-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(228, 168, 83, 0.2);
+    }
+
+    .track-items-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #E4A853;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .track-items-count-badge {
+      font-size: 11px;
+      color: rgba(244, 239, 235, 0.7);
+      background: rgba(228, 168, 83, 0.12);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .track-items-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .track-items-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: rgba(228, 168, 83, 0.7);
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-weight: 600;
+    }
+
+    .track-items-table td {
+      padding: 12px 10px;
+      font-size: 13.5px;
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: middle;
+    }
+
+    .track-items-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .track-item-img {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(228, 168, 83, 0.25);
+      flex-shrink: 0;
+    }
+
+    .track-item-cell {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .track-item-name {
+      font-weight: 600;
+      color: #FFFFFF;
+      font-size: 13.5px;
+      line-height: 1.3;
+    }
+
+    .track-item-meta {
+      font-size: 11.5px;
+      color: rgba(244, 239, 235, 0.55);
+      margin-top: 2px;
+    }
+
     /* Status History Timeline */
     .track-timeline-wrap {
       margin-top: 32px;
@@ -1053,6 +1147,22 @@
             <div class="summary-headline" id="summaryHeadline">Your order is currently being processed.</div>
             <div class="summary-body" id="summaryBody">Our concierge team will review details and begin curation.</div>
             <div class="summary-business-note" id="summaryBusinessNote" style="display: none;"></div>
+          </div>
+        </div>
+
+        <!-- Itemized Products List (Multi-item Orders) -->
+        <div class="track-items-section" id="trackItemsSection" style="display: none;">
+          <div class="track-items-header">
+            <span class="track-items-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+              Items in this Package
+            </span>
+            <span class="track-items-count-badge" id="trackItemsCount">0 items</span>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="track-items-table" id="trackItemsTable">
+              <!-- Populated dynamically -->
+            </table>
           </div>
         </div>
 

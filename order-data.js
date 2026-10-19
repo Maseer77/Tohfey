@@ -239,10 +239,25 @@ export async function createOrder(orderData) {
     delivery_date: orderData.delivery_date || '',
     special_instructions: orderData.special_instructions || '',
     payment_method: orderData.payment_method || 'cod',
+    payment_proof_url: orderData.payment_proof_url || '',
     product_id: orderData.product_id || null,
     product_category: orderData.product_category || '',
     quantity: parseInt(orderData.quantity) || 1
   };
+
+  // If payment proof is attached, ensure it's also embedded in special_instructions as a fallback
+  if (payload.payment_proof_url && !payload.special_instructions.includes('[Payment Proof:')) {
+    payload.special_instructions = (payload.special_instructions ? payload.special_instructions + '\n' : '') +
+      `[Payment Proof: ${payload.payment_proof_url}]`;
+  }
+
+  // If multi-item order from cart, attach items
+  if (Array.isArray(orderData.items) && orderData.items.length > 0) {
+    payload.items = orderData.items.map(it => ({
+      product_id: it.id || it.product_id,
+      quantity: Math.max(1, parseInt(it.quantity, 10) || 1)
+    }));
+  }
 
   // ── Check if Supabase is configured (production) ──
   const supabaseConfigured = isSupabaseConfigured();
@@ -285,12 +300,14 @@ export async function createOrder(orderData) {
         delivery_date: data.delivery_date || payload.delivery_date,
         special_instructions: payload.special_instructions,
         payment_method: data.payment_method || payload.payment_method,
+        payment_proof_url: data.payment_proof_url || payload.payment_proof_url || '',
         product_id: payload.product_id,
         product_name: data.product_name || orderData.product_name || 'Custom Tohfa',
         product_price: parseFloat(data.product_price) || 0,
         product_category: data.product_category || payload.product_category,
         quantity: parseInt(data.quantity) || 1,
         total_amount: parseFloat(data.total_amount) || 0,
+        items: data.items || orderData.items || [],
         status: data.status || 'pending',
         admin_notes: '',
         status_history: JSON.stringify([
@@ -348,6 +365,17 @@ export async function createOrder(orderData) {
   // ── Fallback: Local-only mode (dev/offline — Supabase NOT configured at all) ──
   console.warn('Order created in local-only mode (Supabase is not configured).');
   const fallbackId = generateOrderId();
+  const hasItems = Array.isArray(orderData.items) && orderData.items.length > 0;
+  const fallbackTotal = hasItems
+    ? orderData.items.reduce((s, it) => s + ((parseFloat(it.price) || 0) * (parseInt(it.quantity, 10) || 1)), 0)
+    : (parseFloat(orderData.product_price) || 0) * (parseInt(payload.quantity, 10) || 1);
+  const fallbackQty = hasItems
+    ? orderData.items.reduce((s, it) => s + (parseInt(it.quantity, 10) || 1), 0)
+    : (parseInt(payload.quantity, 10) || 1);
+  const fallbackName = hasItems
+    ? orderData.items.map(it => `${it.name} (×${it.quantity})`).join(', ')
+    : (orderData.product_name || 'Custom Tohfa');
+
   const fallbackOrder = {
     id: fallbackId,
     customer_name: payload.customer_name,
@@ -358,12 +386,14 @@ export async function createOrder(orderData) {
     delivery_date: payload.delivery_date,
     special_instructions: payload.special_instructions,
     payment_method: payload.payment_method,
+    payment_proof_url: payload.payment_proof_url || '',
     product_id: payload.product_id,
-    product_name: orderData.product_name || 'Custom Tohfa',
-    product_price: parseFloat(orderData.product_price) || 0,
+    product_name: fallbackName,
+    product_price: hasItems ? fallbackTotal : (parseFloat(orderData.product_price) || 0),
     product_category: payload.product_category,
-    quantity: parseInt(payload.quantity) || 1,
-    total_amount: (parseFloat(orderData.product_price) || 0) * (parseInt(payload.quantity) || 1),
+    quantity: fallbackQty,
+    total_amount: fallbackTotal,
+    items: orderData.items || [],
     status: 'pending',
     admin_notes: '',
     status_history: JSON.stringify([

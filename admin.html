@@ -816,6 +816,17 @@
                 <span class="info-label">Payment Method:</span>
                 <span id="modalPaymentMethod">-</span>
               </div>
+
+              <!-- Multi-Product Cart Breakdown -->
+              <div id="modalCartItemsSection" style="display: none; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(200, 155, 120, 0.35);">
+                <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-gold-dark, #A87545); margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+                  <span>🛍️ Package Breakdown</span>
+                  <span id="modalCartItemsCount" style="background: rgba(197, 145, 96, 0.15); padding: 1px 7px; border-radius: 999px; font-size: 0.72rem;">0 items</span>
+                </div>
+                <div id="modalCartItemsList" style="display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto;">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
             </div>
 
             <!-- Status Changer -->

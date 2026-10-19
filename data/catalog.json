@@ -17,13 +17,6 @@
       "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
-      "id": "frames",
-      "name": "Frames",
-      "icon": "✨",
-      "description": "",
-      "sort_order": 3
-    },
-    {
       "id": "hamper",
       "name": "Hamper",
       "icon": "✨",
@@ -72,80 +65,6 @@
   },
   "products": [
     {
-      "id": "hamper-signature-noir",
-      "name": "The Royal Velvet & Gold Hamper",
-      "category": "Hampers",
-      "price": 3899,
-      "original_price": 4499,
-      "discount_percent": 13,
-      "discount_badge": "13% OFF",
-      "badge": "Best Seller",
-      "is_highlighted": false,
-      "highlight_badge": "",
-      "description": "A lavish midnight velvet chest containing an 18K gold pendant, artisanal lavender soy candle, gold-trimmed thermal tumbler, hand-tied eternal botanicals, and bespoke embossed letter cards.",
-      "media": [
-        {
-          "type": "image",
-          "url": "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=1000&q=80",
-          "caption": "Royal Velvet Hamper Overview"
-        },
-        {
-          "type": "image",
-          "url": "https://images.unsplash.com/photo-1513201099705-a9742e15a5ab?auto=format&fit=crop&w=1000&q=80",
-          "caption": "Handcrafted Packaging Detail"
-        }
-      ],
-      "sort_order": 1,
-      "created_at": "2026-09-20T11:59:21.987688+00:00"
-    },
-    {
-      "id": "hamper-blush-romance",
-      "name": "Blush & Champagne Celebration Box",
-      "category": "Hampers",
-      "price": 3250,
-      "original_price": 3799,
-      "discount_percent": 14,
-      "discount_badge": "14% OFF",
-      "badge": "Popular",
-      "description": "Exquisite blush silk box loaded with hand-dipped chocolates, sparkling cider flute, rose quartz facial roller, and personalized photo accordion card.",
-      "media": [
-        {
-          "type": "image",
-          "url": "https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=1000&q=80",
-          "caption": "Blush Gift Box Presentation"
-        },
-        {
-          "type": "image",
-          "url": "https://images.unsplash.com/photo-1528740561666-dc2479dc08ab?auto=format&fit=crop&w=1000&q=80",
-          "caption": "Gourmet Delights Inside"
-        }
-      ],
-      "sort_order": 2,
-      "created_at": "2026-09-20T11:59:21.987688+00:00"
-    },
-    {
-      "id": "prod-1792153212637",
-      "name": "Silver Arch hamper",
-      "category": "Hamper",
-      "price": 2499,
-      "badge": "",
-      "description": "",
-      "media": [
-        {
-          "url": "https://jkscxwmiftidokiwbuzu.supabase.co/storage/v1/object/public/product-media/uploads/1792153206303_file_00000000a4d88211a75.png",
-          "type": "image",
-          "caption": "file_00000000a4d88211a75d3fd4a18843ce.png"
-        }
-      ],
-      "sort_order": 0,
-      "created_at": "2026-10-16T12:20:13.300419+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": "",
-      "is_highlighted": true,
-      "highlight_badge": "Curator's Choice"
-    },
-    {
       "id": "hamper-gentlemans-craft",
       "name": "The Executive Noir Grooming Hamper",
       "category": "Hampers",
@@ -165,12 +84,7 @@
         }
       ],
       "sort_order": 3,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null,
-      "is_highlighted": true,
-      "highlight_badge": "Curator's Choice"
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
       "id": "bouquet-crimson-velvet",
@@ -197,12 +111,7 @@
         }
       ],
       "sort_order": 4,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null,
-      "is_highlighted": true,
-      "highlight_badge": "Curator's Choice"
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
       "id": "bouquet-meadow-whisper",
@@ -224,12 +133,7 @@
         }
       ],
       "sort_order": 5,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null,
-      "is_highlighted": true,
-      "highlight_badge": "Curator's Choice"
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
       "id": "nikah-royal-emerald",
@@ -256,10 +160,7 @@
         }
       ],
       "sort_order": 6,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
       "id": "nikah-minimalist-ivory",
@@ -281,10 +182,7 @@
         }
       ],
       "sort_order": 7,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
       "id": "keepsake-polaroid-vault",
@@ -306,10 +204,7 @@
         }
       ],
       "sort_order": 8,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     },
     {
       "id": "keepsake-glass-memory-capsule",
@@ -331,10 +226,7 @@
         }
       ],
       "sort_order": 9,
-      "created_at": "2026-09-20T11:59:21.987688+00:00",
-      "original_price": null,
-      "discount_percent": null,
-      "discount_badge": null
+      "created_at": "2026-09-20T11:59:21.987688+00:00"
     }
   ]
 }

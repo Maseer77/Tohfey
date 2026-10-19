@@ -10,6 +10,19 @@ import {
   getVideoStories
 } from './catalog-data.js';
 import { createOrder } from './order-data.js';
+import { 
+  getCart, 
+  addToCart, 
+  updateCartQuantity, 
+  removeFromCart, 
+  clearCart, 
+  getCartCount, 
+  getCartSubtotal, 
+  getCartOriginalSubtotal, 
+  getCartSavings 
+} from './cart.js';
+import { escapeHtml, safeUrlAttr } from './security.js';
+import { getSupabase } from './supabaseClient.js';
 
 // Preloader dismissal (instant & smooth luxury presentation)
 const preloader = document.getElementById('preloader');
@@ -42,10 +55,263 @@ const customModalBackdrop = document.getElementById('customModalBackdrop');
 const customModalClose = document.getElementById('customModalClose');
 const customGiftForm = document.getElementById('customGiftForm');
 let currentOrderProduct = null; // Tracks the product being ordered
+let isCartCheckout = false; // Tracks if checkout modal is checking out entire cart
+
+// Cart Drawer & Toast Elements
+const navCartBtn = document.getElementById('navCartBtn');
+const navCartBadge = document.getElementById('navCartBadge');
+const floatingCartBtn = document.getElementById('floatingCartBtn');
+const floatingCartBadge = document.getElementById('floatingCartBadge');
+const floatingCartTotal = document.getElementById('floatingCartTotal');
+const cartDrawerWrapper = document.getElementById('cartDrawerWrapper');
+const cartBackdrop = document.getElementById('cartBackdrop');
+const cartDrawerCloseBtn = document.getElementById('cartDrawerCloseBtn');
+const cartEmptyState = document.getElementById('cartEmptyState');
+const cartItemsList = document.getElementById('cartItemsList');
+const cartDrawerFooter = document.getElementById('cartDrawerFooter');
+const cartSavingsPill = document.getElementById('cartSavingsPill');
+const cartSavingsAmount = document.getElementById('cartSavingsAmount');
+const cartFooterCount = document.getElementById('cartFooterCount');
+const cartFooterSubtotal = document.getElementById('cartFooterSubtotal');
+const cartFooterTotal = document.getElementById('cartFooterTotal');
+const cartCheckoutBtn = document.getElementById('cartCheckoutBtn');
+const cartContinueShoppingBtn = document.getElementById('cartContinueShoppingBtn');
+const cartClearBtn = document.getElementById('cartClearBtn');
+const cartExploreBtn = document.getElementById('cartExploreBtn');
+const cartToast = document.getElementById('cartToast');
+const cartToastThumb = document.getElementById('cartToastThumb');
+const cartToastName = document.getElementById('cartToastName');
+const cartToastAction = document.getElementById('cartToastAction');
+
+let toastTimer = null;
+function showCartToast(product) {
+  if (!cartToast) return;
+  if (toastTimer) clearTimeout(toastTimer);
+
+  if (cartToastName) cartToastName.textContent = product ? (product.name || 'Curated Gift') : 'Item added';
+  if (cartToastThumb) {
+    let thumbUrl = '';
+    if (product && product.image) thumbUrl = product.image;
+    else if (product && Array.isArray(product.media) && product.media.length > 0) {
+      const f = product.media.find(m => m && m.type === 'image' && m.url);
+      thumbUrl = f ? f.url : (product.media[0] ? product.media[0].url : '');
+    }
+    if (thumbUrl) {
+      cartToastThumb.innerHTML = `<img src="${safeUrlAttr(thumbUrl)}" alt="${escapeHtml(product.name || 'Gift')}">`;
+    } else {
+      cartToastThumb.innerHTML = '🎁';
+    }
+  }
+
+  cartToast.classList.add('active');
+  toastTimer = setTimeout(() => {
+    cartToast.classList.remove('active');
+  }, 3500);
+}
+
+function updateCartBadges(cartDetail) {
+  const count = cartDetail ? cartDetail.count : getCartCount();
+  const subtotal = cartDetail ? cartDetail.subtotal : getCartSubtotal();
+
+  // 1. Navbar Cart Badge
+  if (navCartBadge) {
+    if (count > 0) {
+      navCartBadge.textContent = count > 99 ? '99+' : count;
+      navCartBadge.style.display = 'flex';
+      navCartBadge.style.animation = 'none';
+      void navCartBadge.offsetWidth; // Trigger reflow for pop animation
+      navCartBadge.style.animation = 'cartBadgePop 0.35s cubic-bezier(0.16, 1, 0.3, 1)';
+    } else {
+      navCartBadge.style.display = 'none';
+    }
+  }
+
+  // 2. Floating Cart Button
+  if (floatingCartBtn) {
+    if (count > 0) {
+      if (floatingCartBadge) floatingCartBadge.textContent = count;
+      if (floatingCartTotal) floatingCartTotal.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+      floatingCartBtn.style.display = 'block';
+    } else {
+      floatingCartBtn.style.display = 'none';
+    }
+  }
+}
+
+function renderCartDrawer() {
+  const items = getCart();
+  const count = getCartCount();
+  const subtotal = getCartSubtotal();
+  const savings = getCartSavings();
+
+  if (items.length === 0) {
+    if (cartEmptyState) cartEmptyState.style.display = 'block';
+    if (cartItemsList) {
+      cartItemsList.style.display = 'none';
+      cartItemsList.innerHTML = '';
+    }
+    if (cartDrawerFooter) cartDrawerFooter.style.display = 'none';
+    return;
+  }
+
+  if (cartEmptyState) cartEmptyState.style.display = 'none';
+  if (cartItemsList) {
+    cartItemsList.style.display = 'flex';
+    cartItemsList.innerHTML = items.map(item => {
+      const origPrice = item.original_price ? Number(item.original_price) : 0;
+      const price = Number(item.price) || 0;
+      const hasDiscount = origPrice > price;
+      const lineTotal = price * item.quantity;
+      const discountPct = item.discount_percent || (hasDiscount ? Math.round(((origPrice - price)/origPrice)*100) : 0);
+
+      return `
+        <div class="cart-item-card" data-product-id="${escapeHtml(item.id)}">
+          <div class="cart-item-thumb">
+            ${item.image ? `<img src="${safeUrlAttr(item.image)}" alt="${escapeHtml(item.name)}" class="cart-item-img">` : `<span class="cart-item-emoji-placeholder">🎁</span>`}
+          </div>
+          <div class="cart-item-info">
+            <span class="cart-item-category">${escapeHtml(item.category || 'Curated')}</span>
+            <h4 class="cart-item-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</h4>
+            <div class="cart-item-pricing">
+              <span class="cart-item-price">₹${price.toLocaleString('en-IN')}</span>
+              ${hasDiscount ? `
+                <span class="cart-item-orig-price">₹${origPrice.toLocaleString('en-IN')}</span>
+                <span class="cart-item-discount-pill">${discountPct}% OFF</span>
+              ` : ''}
+            </div>
+            <div class="cart-item-bottom-row">
+              <div class="cart-stepper">
+                <button type="button" class="cart-stepper-btn cart-btn-minus" data-id="${escapeHtml(item.id)}" aria-label="Decrease quantity">−</button>
+                <span class="cart-stepper-val">${item.quantity}</span>
+                <button type="button" class="cart-stepper-btn cart-btn-plus" data-id="${escapeHtml(item.id)}" aria-label="Increase quantity">+</button>
+              </div>
+              <strong class="cart-item-line-total">₹${lineTotal.toLocaleString('en-IN')}</strong>
+              <button type="button" class="cart-item-remove-btn" data-id="${escapeHtml(item.id)}" title="Remove item" aria-label="Remove item">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Attach listeners inside cart items list
+    cartItemsList.querySelectorAll('.cart-btn-minus').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = btn.getAttribute('data-id');
+        const it = items.find(i => i.id === id);
+        if (it) updateCartQuantity(id, it.quantity - 1);
+      });
+    });
+
+    cartItemsList.querySelectorAll('.cart-btn-plus').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = btn.getAttribute('data-id');
+        const it = items.find(i => i.id === id);
+        if (it) updateCartQuantity(id, it.quantity + 1);
+      });
+    });
+
+    cartItemsList.querySelectorAll('.cart-item-remove-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = btn.getAttribute('data-id');
+        if (id) removeFromCart(id);
+      });
+    });
+  }
+
+  if (cartDrawerFooter) {
+    cartDrawerFooter.style.display = 'block';
+    if (cartFooterCount) cartFooterCount.textContent = count;
+    if (cartFooterSubtotal) cartFooterSubtotal.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+    if (cartFooterTotal) cartFooterTotal.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+
+    if (cartSavingsPill && cartSavingsAmount) {
+      if (savings > 0) {
+        cartSavingsPill.style.display = 'block';
+        cartSavingsAmount.textContent = `₹${savings.toLocaleString('en-IN')}`;
+      } else {
+        cartSavingsPill.style.display = 'none';
+      }
+    }
+  }
+}
+
+function openCartDrawer() {
+  renderCartDrawer();
+  if (cartDrawerWrapper) {
+    cartDrawerWrapper.classList.add('open');
+    cartDrawerWrapper.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function closeCartDrawer() {
+  if (cartDrawerWrapper) {
+    cartDrawerWrapper.classList.remove('open');
+    cartDrawerWrapper.setAttribute('aria-hidden', 'true');
+    // Only restore overflow if order modal is not open
+    if (!orderModal || !orderModal.classList.contains('open')) {
+      document.body.style.overflow = '';
+    }
+  }
+}
+
+// Bind Cart Drawer buttons & events
+if (navCartBtn) navCartBtn.addEventListener('click', openCartDrawer);
+if (floatingCartBtn) floatingCartBtn.addEventListener('click', openCartDrawer);
+if (cartDrawerCloseBtn) cartDrawerCloseBtn.addEventListener('click', closeCartDrawer);
+if (cartBackdrop) cartBackdrop.addEventListener('click', closeCartDrawer);
+if (cartContinueShoppingBtn) cartContinueShoppingBtn.addEventListener('click', closeCartDrawer);
+if (cartClearBtn) {
+  cartClearBtn.addEventListener('click', () => {
+    if (confirm('Are you sure you want to clear your cart?')) {
+      clearCart();
+    }
+  });
+}
+if (cartExploreBtn) {
+  cartExploreBtn.addEventListener('click', () => {
+    closeCartDrawer();
+    const menuSec = document.getElementById('menu-section');
+    if (menuSec) menuSec.scrollIntoView({ behavior: 'smooth' });
+  });
+}
+if (cartCheckoutBtn) {
+  cartCheckoutBtn.addEventListener('click', () => {
+    closeCartDrawer();
+    openOrderModal('cart');
+  });
+}
+if (cartToastAction) {
+  cartToastAction.addEventListener('click', () => {
+    if (cartToast) cartToast.classList.remove('active');
+    openCartDrawer();
+  });
+}
+
+window.addEventListener('tohfey_cart_updated', (e) => {
+  updateCartBadges(e.detail);
+  if (cartDrawerWrapper && cartDrawerWrapper.classList.contains('open')) {
+    renderCartDrawer();
+  }
+  if (orderModal && orderModal.classList.contains('open') && isCartCheckout) {
+    openOrderModal('cart');
+  }
+});
+
+// Initialize cart badge on startup
+updateCartBadges();
 
 // --------------------------------------------------------------------------
 function isMobileView() {
-  return window.innerWidth <= 768;
+  return window.innerWidth <= 1024;
 }
 
 // Navbar glass blur on scroll
@@ -290,6 +556,28 @@ function updateOrderPriceSummary() {
   const summaryDiscountAmount = document.getElementById('summaryDiscountAmount');
   const summaryTotalAmount = document.getElementById('summaryTotalAmount');
 
+  if (isCartCheckout) {
+    const totalQty = getCartCount();
+    const subtotal = getCartSubtotal();
+    const origSubtotal = getCartOriginalSubtotal();
+    const savings = getCartSavings();
+
+    if (summaryQty) summaryQty.textContent = totalQty;
+
+    if (savings > 0) {
+      if (summarySubtotal) summarySubtotal.textContent = `₹${origSubtotal.toLocaleString('en-IN')}`;
+      if (summaryDiscountRow) summaryDiscountRow.style.display = 'flex';
+      if (summaryDiscountAmount) summaryDiscountAmount.textContent = `- ₹${savings.toLocaleString('en-IN')}`;
+    } else {
+      const formattedSubtotal = subtotal > 0 ? `₹${subtotal.toLocaleString('en-IN')}` : '₹0';
+      if (summarySubtotal) summarySubtotal.textContent = formattedSubtotal;
+      if (summaryDiscountRow) summaryDiscountRow.style.display = 'none';
+    }
+
+    if (summaryTotalAmount) summaryTotalAmount.textContent = `₹${subtotal.toLocaleString('en-IN')}`;
+    return;
+  }
+
   const qty = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
   const unitPrice = currentOrderProduct && currentOrderProduct.price ? parseFloat(currentOrderProduct.price) : 0;
   const originalPrice = currentOrderProduct && currentOrderProduct.original_price ? parseFloat(currentOrderProduct.original_price) : 0;
@@ -313,6 +601,107 @@ function updateOrderPriceSummary() {
 
   const formattedTotal = total > 0 ? `₹${total.toLocaleString('en-IN')}` : 'Price on Consultation';
   if (summaryTotalAmount) summaryTotalAmount.textContent = formattedTotal;
+
+  updateUpiDeepLink();
+}
+
+// --------------------------------------------------------------------------
+// UPI Scanner, Copyable UPI ID & Payment Proof Upload State & Handlers
+// --------------------------------------------------------------------------
+let selectedPaymentProofFile = null;
+let selectedPaymentProofDataUrl = '';
+
+export function updateUpiDeepLink() {
+  const btnDeepLink = document.getElementById('btnUpiDeepLink');
+  if (!btnDeepLink) return;
+
+  let totalAmount = 0;
+  if (isCartCheckout) {
+    totalAmount = getCartSubtotal();
+  } else if (currentOrderProduct && currentOrderProduct.price) {
+    const qtyInput = document.getElementById('orderQuantity');
+    const qty = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
+    totalAmount = (parseFloat(currentOrderProduct.price) || 0) * qty;
+  }
+
+  let upiUrl = 'upi://pay?pa=9527775380@ptaxis&pn=Firdos%20Mehmood%20Shemle&cu=INR';
+  if (totalAmount > 0) {
+    upiUrl += `&am=${totalAmount}`;
+  }
+  btnDeepLink.href = upiUrl;
+}
+
+export function resetPaymentProofSelection() {
+  selectedPaymentProofFile = null;
+  selectedPaymentProofDataUrl = '';
+  const proofInput = document.getElementById('orderPaymentProofInput');
+  if (proofInput) proofInput.value = '';
+  const proofEmpty = document.getElementById('upiDropzoneEmpty');
+  const proofSelected = document.getElementById('upiDropzoneSelected');
+  const proofThumbnail = document.getElementById('upiProofThumbnail');
+  if (proofThumbnail) proofThumbnail.src = '';
+  if (proofEmpty) proofEmpty.style.display = 'flex';
+  if (proofSelected) proofSelected.style.display = 'none';
+  const proofDropzone = document.getElementById('upiProofDropzone');
+  if (proofDropzone) proofDropzone.classList.remove('error');
+}
+
+export async function uploadPaymentProof(file) {
+  if (!file) return selectedPaymentProofDataUrl || '';
+
+  // 1. Try Supabase Storage first if available (uploads to product-media bucket)
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const fileExt = file.name.split('.').pop() || 'jpg';
+      const safeName = file.name.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 24);
+      const filePath = `payment_proofs/${Date.now()}_${safeName}.${fileExt}`;
+
+      const { data, error } = await supabase.storage
+        .from('product-media')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true
+        });
+
+      if (!error) {
+        const { data: publicData } = supabase.storage
+          .from('product-media')
+          .getPublicUrl(filePath);
+
+        if (publicData && publicData.publicUrl) {
+          return publicData.publicUrl;
+        }
+      } else {
+        console.warn('Supabase storage upload error:', error.message);
+      }
+    } catch (storageErr) {
+      console.warn('Supabase upload exception:', storageErr.message);
+    }
+  }
+
+  // 2. Try Vite local backend /api/upload
+  if (selectedPaymentProofDataUrl) {
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: file.name,
+          dataUrl: selectedPaymentProofDataUrl
+        })
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.url) {
+          return json.url.startsWith('http') ? json.url : `${window.location.origin}${json.url}`;
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 3. Fallback: Base64 data URL
+  return selectedPaymentProofDataUrl;
 }
 
 function initOrderFormControls() {
@@ -342,57 +731,228 @@ function initOrderFormControls() {
     };
   }
 
-  // Payment method selection radio cards
+  // Payment method selection radio cards & UPI Panel Toggle
   const paymentCod = document.getElementById('labelPaymentCod');
   const paymentOnline = document.getElementById('labelPaymentOnline');
+  const upiPanel = document.getElementById('upiPaymentPanel');
   const radios = document.querySelectorAll('input[name="orderPaymentMethod"]');
 
+  function updatePaymentMethodState() {
+    const checked = document.querySelector('input[name="orderPaymentMethod"]:checked');
+    const isOnline = checked && checked.value === 'online';
+    if (paymentCod) paymentCod.classList.toggle('active', !isOnline);
+    if (paymentOnline) paymentOnline.classList.toggle('active', isOnline);
+    if (upiPanel) {
+      upiPanel.style.display = isOnline ? 'block' : 'none';
+      if (isOnline) {
+        updateUpiDeepLink();
+      }
+    }
+  }
+
   radios.forEach(r => {
-    r.addEventListener('change', () => {
-      if (paymentCod) paymentCod.classList.toggle('active', r.value === 'cod' && r.checked);
-      if (paymentOnline) paymentOnline.classList.toggle('active', r.value === 'online' && r.checked);
-    });
+    r.addEventListener('change', updatePaymentMethodState);
   });
+  updatePaymentMethodState();
+
+  // UPI ID Copy interaction (Button and full Row click)
+  const btnCopyUpi = document.getElementById('btnCopyUpi');
+  const upiCopyRow = document.getElementById('upiCopyRow');
+  const upiIdText = document.getElementById('upiIdText');
+  const btnCopyUpiText = document.getElementById('btnCopyUpiText');
+
+  async function handleCopyUpi(e) {
+    if (e) e.stopPropagation();
+    const upiId = (upiIdText ? upiIdText.textContent : '9527775380@ptaxis').trim();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(upiId);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = upiId;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+      if (btnCopyUpiText) btnCopyUpiText.textContent = 'Copied! ✓';
+      if (btnCopyUpi) btnCopyUpi.classList.add('copied');
+      setTimeout(() => {
+        if (btnCopyUpiText) btnCopyUpiText.textContent = 'Copy';
+        if (btnCopyUpi) btnCopyUpi.classList.remove('copied');
+      }, 2500);
+    } catch (err) {
+      console.warn('Failed to copy UPI ID:', err);
+    }
+  }
+
+  if (btnCopyUpi) btnCopyUpi.onclick = handleCopyUpi;
+  if (upiCopyRow) {
+    upiCopyRow.onclick = handleCopyUpi;
+    upiCopyRow.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleCopyUpi(e);
+      }
+    };
+  }
+
+  // Payment Proof Screenshot Dropzone & Input Handlers
+  const proofInput = document.getElementById('orderPaymentProofInput');
+  const proofDropzone = document.getElementById('upiProofDropzone');
+  const proofEmpty = document.getElementById('upiDropzoneEmpty');
+  const proofSelected = document.getElementById('upiDropzoneSelected');
+  const proofThumbnail = document.getElementById('upiProofThumbnail');
+  const proofName = document.getElementById('upiSelectedName');
+  const proofSize = document.getElementById('upiSelectedSize');
+  const btnRemoveProof = document.getElementById('btnRemoveProof');
+
+  function handleProofFile(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload an image screenshot (PNG, JPG, JPEG, WebP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('File size exceeds 10MB. Please attach a smaller screenshot.');
+      return;
+    }
+
+    selectedPaymentProofFile = file;
+    if (proofDropzone) proofDropzone.classList.remove('error');
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      selectedPaymentProofDataUrl = e.target.result;
+      if (proofThumbnail) proofThumbnail.src = selectedPaymentProofDataUrl;
+      if (proofName) proofName.textContent = file.name;
+      if (proofSize) {
+        const kb = Math.round(file.size / 1024);
+        proofSize.textContent = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+      }
+      if (proofEmpty) proofEmpty.style.display = 'none';
+      if (proofSelected) proofSelected.style.display = 'flex';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  if (proofInput) {
+    proofInput.onchange = (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleProofFile(e.target.files[0]);
+      }
+    };
+  }
+
+  if (proofDropzone) {
+    ['dragenter', 'dragover'].forEach(eventName => {
+      proofDropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        proofDropzone.classList.add('dragover');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      proofDropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        proofDropzone.classList.remove('dragover');
+      }, false);
+    });
+
+    proofDropzone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const files = dt ? dt.files : null;
+      if (files && files[0]) {
+        handleProofFile(files[0]);
+      }
+    }, false);
+  }
+
+  if (btnRemoveProof) {
+    btnRemoveProof.onclick = (e) => {
+      e.stopPropagation();
+      resetPaymentProofSelection();
+    };
+  }
 }
 
-function openOrderModal(product = null) {
-  currentOrderProduct = product;
+function openOrderModal(target = null) {
   const modalTitle = document.getElementById('orderModalTitle');
   const banner = document.getElementById('orderProductBanner');
+  const cartSummaryWrap = document.getElementById('orderCartSummaryWrap');
+  const cartSummaryList = document.getElementById('orderCartSummaryList');
+  const cartSummaryCount = document.getElementById('orderCartSummaryCount');
   const nameEl = document.getElementById('orderProductName');
   const priceEl = document.getElementById('orderProductPrice');
   const qtyInput = document.getElementById('orderQuantity');
 
-  if (qtyInput) qtyInput.value = 1;
+  if (target === 'cart' || (target === null && getCartCount() > 0)) {
+    isCartCheckout = true;
+    currentOrderProduct = null;
+    const cartItems = getCart();
+    const count = getCartCount();
 
-  if (product) {
-    if (modalTitle) modalTitle.textContent = `Order — ${product.name || 'Gift Box'}`;
+    if (modalTitle) modalTitle.textContent = `Checkout (${count} ${count === 1 ? 'item' : 'items'})`;
+    if (banner) banner.style.display = 'none';
+    if (cartSummaryWrap) {
+      cartSummaryWrap.style.display = 'block';
+      if (cartSummaryCount) cartSummaryCount.textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+      if (cartSummaryList) {
+        cartSummaryList.innerHTML = cartItems.map(item => `
+          <div class="order-cart-item-row">
+            <div class="order-cart-item-left">
+              ${item.image ? `<img src="${safeUrlAttr(item.image)}" alt="${escapeHtml(item.name)}" class="order-cart-item-thumb">` : `<span class="order-cart-item-thumb" style="display:flex;align-items:center;justify-content:center;font-size:16px;">🎁</span>`}
+              <div class="order-cart-item-info">
+                <span class="order-cart-item-title">${escapeHtml(item.name)}</span>
+                <span class="order-cart-item-meta">${escapeHtml(item.category || 'Curated')} &bull; Qty: ${item.quantity}</span>
+              </div>
+            </div>
+            <strong class="order-cart-item-total">₹${Number((item.price || 0) * item.quantity).toLocaleString('en-IN')}</strong>
+          </div>
+        `).join('');
+      }
+    }
+  } else if (target && typeof target === 'object') {
+    isCartCheckout = false;
+    currentOrderProduct = target;
+    if (qtyInput) qtyInput.value = 1;
+
+    if (cartSummaryWrap) cartSummaryWrap.style.display = 'none';
+    if (modalTitle) modalTitle.textContent = `Order — ${target.name || 'Gift Box'}`;
     if (banner) {
       banner.style.display = 'flex';
-      if (nameEl) nameEl.textContent = product.name || 'Artisanal Gift';
-      const hasDiscount = product.original_price && Number(product.original_price) > Number(product.price);
-      const discountPercent = product.discount_percent || (hasDiscount ? Math.round(((product.original_price - product.price) / product.original_price) * 100) : 0);
-      const discountBadge = product.discount_badge || (discountPercent ? `${discountPercent}% OFF` : '');
+      if (nameEl) nameEl.textContent = target.name || 'Artisanal Gift';
+      const hasDiscount = target.original_price && Number(target.original_price) > Number(target.price);
+      const discountPercent = target.discount_percent || (hasDiscount ? Math.round(((target.original_price - target.price) / target.original_price) * 100) : 0);
+      const discountBadge = target.discount_badge || (discountPercent ? `${discountPercent}% OFF` : '');
 
       if (priceEl) {
         if (hasDiscount) {
           priceEl.innerHTML = `
             <div class="order-price-cluster">
-              <span class="order-sale-price">₹${Number(product.price).toLocaleString('en-IN')}</span>
-              <del class="order-orig-price">₹${Number(product.original_price).toLocaleString('en-IN')}</del>
+              <span class="order-sale-price">₹${Number(target.price).toLocaleString('en-IN')}</span>
+              <del class="order-orig-price">₹${Number(target.original_price).toLocaleString('en-IN')}</del>
               <span class="order-discount-badge">${discountBadge}</span>
             </div>
           `;
         } else {
-          priceEl.textContent = product.price ? `₹${Number(product.price).toLocaleString('en-IN')}` : 'Bespoke';
+          priceEl.textContent = target.price ? `₹${Number(target.price).toLocaleString('en-IN')}` : 'Bespoke';
         }
       }
     }
   } else {
+    isCartCheckout = false;
+    currentOrderProduct = null;
     if (modalTitle) modalTitle.textContent = 'Complete Your Order';
     if (banner) banner.style.display = 'none';
+    if (cartSummaryWrap) cartSummaryWrap.style.display = 'none';
   }
 
+  resetPaymentProofSelection();
   initOrderFormControls();
   updateOrderPriceSummary();
 
@@ -403,6 +963,7 @@ function openOrderModal(product = null) {
 }
 
 function closeOrderModal() {
+  resetPaymentProofSelection();
   if (orderModal) {
     orderModal.classList.remove('open');
     document.body.style.overflow = '';
@@ -763,30 +1324,60 @@ function openOrderSuccessModal(order, whatsappUrl) {
   }
 
   if (orderSuccessDetails) {
-    const unitPrice = parseFloat(order.product_price) || 0;
-    const totalAmount = parseFloat(order.total_amount) || (unitPrice * (order.quantity || 1));
+    const totalAmount = parseFloat(order.total_amount) || 0;
     const paymentLabel = order.payment_method === 'online' ? 'UPI / Online Transfer' : 'Cash on Delivery';
+    const items = Array.isArray(order.items) && order.items.length > 0 ? order.items : null;
+
+    let itemsHtml = '';
+    if (items && items.length > 0) {
+      itemsHtml = `
+        <div class="confirm-detail-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+          <span style="font-weight: 700; color: #E4A853; font-size: 0.88rem;">🛍️ Items Ordered (${items.length}):</span>
+          <table class="order-success-items-table" style="width: 100%; border-collapse: collapse;">
+            ${items.map(it => {
+              const name = it.name || it.product_name || 'Curated Tohfa';
+              const qty = it.quantity || 1;
+              const lineTotal = Number(it.total || it.total_amount || ((it.price || 0) * qty));
+              return `
+                <tr>
+                  <td style="color: #ffffff; font-weight: 600; padding: 5px 0;">
+                    ${escapeHtml(name)} <span style="color: #E4A853; font-size: 0.82rem; margin-left: 4px;">&times; ${qty}</span>
+                  </td>
+                  <td align="right" style="color: #ffffff; font-weight: 700; padding: 5px 0;">
+                    ₹${lineTotal.toLocaleString('en-IN')}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </table>
+        </div>
+      `;
+    } else {
+      itemsHtml = `
+        <div class="confirm-detail-row">
+          <span>Item Ordered:</span>
+          <strong>${escapeHtml(order.product_name)} &times; ${order.quantity || 1}</strong>
+        </div>
+      `;
+    }
 
     orderSuccessDetails.innerHTML = `
-      <div class="confirm-detail-row">
-        <span>Item Ordered:</span>
-        <strong>${order.product_name} &times; ${order.quantity}</strong>
-      </div>
+      ${itemsHtml}
       <div class="confirm-detail-row">
         <span>Estimated Total:</span>
         <strong class="confirm-total-price">₹${totalAmount.toLocaleString('en-IN')}</strong>
       </div>
       <div class="confirm-detail-row">
         <span>Payment Method:</span>
-        <span>${paymentLabel}</span>
+        <span>${escapeHtml(paymentLabel)}</span>
       </div>
       <div class="confirm-detail-row">
         <span>Delivery Location:</span>
-        <span>${order.delivery_city}</span>
+        <span>${escapeHtml(order.delivery_city)}</span>
       </div>
       <div class="confirm-detail-row">
         <span>Preferred Date:</span>
-        <span>${order.delivery_date}</span>
+        <span>${escapeHtml(order.delivery_date)}</span>
       </div>
     `;
   }
@@ -820,7 +1411,7 @@ if (orderSuccessClose) orderSuccessClose.addEventListener('click', closeOrderSuc
 if (orderSuccessBackdrop) orderSuccessBackdrop.addEventListener('click', closeOrderSuccessModal);
 if (closeSuccessModalBtn) closeSuccessModalBtn.addEventListener('click', closeOrderSuccessModal);
 
-// Order Form Submission (Catalog Products) → Supabase + WhatsApp
+// Order Form Submission (Catalog Products & Multi-Item Cart) → Supabase + WhatsApp
 const orderDetailsForm = document.getElementById('orderDetailsForm');
 const orderSubmitBtn = document.getElementById('orderSubmitBtn');
 
@@ -839,27 +1430,140 @@ if (orderDetailsForm) {
     const city = document.getElementById('orderCity').value.trim();
     const date = document.getElementById('orderDate').value;
     const note = document.getElementById('orderNote').value.trim();
-    const qtyInput = document.getElementById('orderQuantity');
-    const quantity = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
 
     // Get selected payment method
     const paymentRadio = document.querySelector('input[name="orderPaymentMethod"]:checked');
     const paymentMethod = paymentRadio ? paymentRadio.value : 'cod';
     const paymentLabel = paymentMethod === 'online' ? 'UPI / Online Payment' : 'Cash on Delivery (COD)';
 
+    // If online UPI payment is chosen, require proof screenshot
+    let paymentProofUrl = '';
+    if (paymentMethod === 'online') {
+      if (!selectedPaymentProofFile && !selectedPaymentProofDataUrl) {
+        alert('Please attach a screenshot of your payment confirmation before placing your order.');
+        const proofDropzone = document.getElementById('upiProofDropzone');
+        if (proofDropzone) {
+          proofDropzone.classList.add('error');
+          proofDropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return;
+      }
+
+      if (orderSubmitBtn) {
+        orderSubmitBtn.disabled = true;
+        orderSubmitBtn.innerHTML = '<span>⏳ Uploading Payment Proof...</span>';
+      }
+
+      try {
+        paymentProofUrl = await uploadPaymentProof(selectedPaymentProofFile);
+      } catch (uploadErr) {
+        console.warn('Payment proof upload failed, falling back to data URL:', uploadErr);
+        paymentProofUrl = selectedPaymentProofDataUrl || '';
+      }
+    }
+
+    // ---- CASE A: Multi-item Cart Checkout ----
+    if (isCartCheckout) {
+      const cartItems = getCart();
+      if (!cartItems || cartItems.length === 0) {
+        alert('Your cart is currently empty. Please add gifts to your cart before proceeding.');
+        return;
+      }
+
+      const totalAmount = getCartSubtotal();
+      const totalUnits = getCartCount();
+      const itemsNames = cartItems.map(it => `${it.name} (×${it.quantity})`).join(', ');
+
+      if (orderSubmitBtn) {
+        orderSubmitBtn.disabled = true;
+        orderSubmitBtn.innerHTML = '<span>⏳ Booking Your Order...</span>';
+      }
+
+      try {
+        const order = await createOrder({
+          customer_name: name,
+          customer_phone: phone,
+          customer_email: email,
+          delivery_address: address,
+          delivery_city: city,
+          delivery_date: date,
+          special_instructions: note,
+          payment_method: paymentMethod,
+          payment_proof_url: paymentProofUrl,
+          items: cartItems,
+          product_name: itemsNames,
+          product_price: totalAmount,
+          quantity: totalUnits,
+          total_amount: totalAmount
+        });
+
+        // WhatsApp summary for multi-item order
+        let message = `🎁 *NEW TOHFEY ORDER — #${order.id}*\n`;
+        message += `━━━━━━━━━━━━━━━━━━━━\n`;
+        message += `🛍️ *Items in this Order (${cartItems.length}):*\n`;
+        cartItems.forEach((it, idx) => {
+          const itTotal = (Number(it.price) || 0) * (it.quantity || 1);
+          message += `${idx + 1}. *${it.name}* × ${it.quantity} — ₹${itTotal.toLocaleString('en-IN')}\n`;
+        });
+        message += `━━━━━━━━━━━━━━━━━━━━\n`;
+        message += `💵 *Total Amount:* ₹${totalAmount.toLocaleString('en-IN')} (${totalUnits} total units)\n`;
+        message += `💳 *Payment:* ${paymentLabel}\n`;
+        if (paymentProofUrl) {
+          if (paymentProofUrl.startsWith('http')) {
+            message += `📸 *Payment Proof:* ${paymentProofUrl}\n`;
+          } else {
+            message += `📸 *Payment Proof:* Screenshot Attached to Order\n`;
+          }
+        }
+        message += `━━━━━━━━━━━━━━━━━━━━\n`;
+        message += `👤 *Customer:* ${name}\n`;
+        message += `📞 *Phone:* ${phone}\n`;
+        if (email) message += `📧 *Email:* ${email}\n`;
+        message += `📍 *Delivery Address:* ${address}\n`;
+        message += `🏙️ *City:* ${city}\n`;
+        message += `📅 *Preferred Date:* ${date}\n`;
+        if (note) message += `📝 *Instructions:* ${note}\n`;
+        message += `━━━━━━━━━━━━━━━━━━━━\n`;
+        message += `Please confirm order #${order.id}. Thank you! ✨`;
+
+        const whatsappURL = `https://wa.me/919892238706?text=${encodeURIComponent(message)}`;
+
+        // Clear the cart now that order was successfully confirmed
+        clearCart();
+
+        closeOrderModal();
+        orderDetailsForm.reset();
+        resetPaymentProofSelection();
+        isCartCheckout = false;
+
+        openOrderSuccessModal(order, whatsappURL);
+      } catch (err) {
+        console.error('Cart order error:', err);
+        const userMsg = err && err.message ? err.message : 'There was an issue placing your order.';
+        alert(userMsg + '\n\nPlease try again or contact us for assistance.');
+      } finally {
+        if (orderSubmitBtn) {
+          orderSubmitBtn.disabled = false;
+          orderSubmitBtn.innerHTML = '<span>✨ Confirm &amp; Place Order</span>';
+        }
+      }
+      return;
+    }
+
+    // ---- CASE B: Single Product Order ----
+    const qtyInput = document.getElementById('orderQuantity');
+    const quantity = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
     const productName = currentOrderProduct ? (currentOrderProduct.name || 'Artisanal Tohfa') : 'Custom Tohfa';
     const unitPrice = currentOrderProduct && currentOrderProduct.price ? parseFloat(currentOrderProduct.price) : 0;
     const totalAmount = unitPrice * quantity;
     const categoryName = currentOrderProduct ? (currentOrderProduct.category_name || '') : '';
 
-    // Disable button & show spinner state
     if (orderSubmitBtn) {
       orderSubmitBtn.disabled = true;
       orderSubmitBtn.innerHTML = '<span>⏳ Booking Your Order...</span>';
     }
 
     try {
-      // 1. Save to Database (Supabase + Local fallback)
       const order = await createOrder({
         customer_name: name,
         customer_phone: phone,
@@ -869,6 +1573,7 @@ if (orderDetailsForm) {
         delivery_date: date,
         special_instructions: note,
         payment_method: paymentMethod,
+        payment_proof_url: paymentProofUrl,
         product_id: currentOrderProduct ? currentOrderProduct.id : null,
         product_name: productName,
         product_price: unitPrice,
@@ -876,7 +1581,6 @@ if (orderDetailsForm) {
         quantity: quantity
       });
 
-      // 2. Format WhatsApp Message
       let message = `🎁 *NEW TOHFEY ORDER — #${order.id}*\n`;
       message += `━━━━━━━━━━━━━━━━━━━━\n`;
       message += `🛍️ *Item:* ${productName}\n`;
@@ -895,6 +1599,13 @@ if (orderDetailsForm) {
         }
       }
       message += `💳 *Payment:* ${paymentLabel}\n`;
+      if (paymentProofUrl) {
+        if (paymentProofUrl.startsWith('http')) {
+          message += `📸 *Payment Proof:* ${paymentProofUrl}\n`;
+        } else {
+          message += `📸 *Payment Proof:* Screenshot Attached to Order\n`;
+        }
+      }
       message += `━━━━━━━━━━━━━━━━━━━━\n`;
       message += `👤 *Customer:* ${name}\n`;
       message += `📞 *Phone:* ${phone}\n`;
@@ -908,10 +1619,11 @@ if (orderDetailsForm) {
 
       const whatsappURL = `https://wa.me/919892238706?text=${encodeURIComponent(message)}`;
 
-      // 4. Close Order Form Modal and Open Success Modal (No direct WhatsApp popup)
       closeOrderModal();
       orderDetailsForm.reset();
+      resetPaymentProofSelection();
       currentOrderProduct = null;
+      isCartCheckout = false;
 
       openOrderSuccessModal(order, whatsappURL);
     } catch (err) {
@@ -937,6 +1649,7 @@ if (customModalClose) customModalClose.addEventListener('click', closeCustomModa
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (cartDrawerWrapper && cartDrawerWrapper.classList.contains('open')) closeCartDrawer();
     if (orderModal && orderModal.classList.contains('open')) closeOrderModal();
     if (customGiftModal && customGiftModal.classList.contains('open')) closeCustomModal();
     if (orderSuccessModal && orderSuccessModal.classList.contains('open')) closeOrderSuccessModal();
@@ -1565,15 +2278,7 @@ let isDiscountFilterActive = false;
 let activeFeaturedProductId = null;
 let searchDebounceTimer = null;
 
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
+
 
 function initCatalogMenu() {
   const categoryTabsContainer = document.getElementById('categoryTabs');
@@ -1582,6 +2287,7 @@ function initCatalogMenu() {
 
   renderCategoryTabs();
   renderProducts();
+  renderHeroQuickPills();
   initProductSearch();
 
   // Listen for storage / catalog update events from the Admin Portal
@@ -1589,6 +2295,7 @@ function initCatalogMenu() {
     renderCategoryTabs();
     renderProducts();
     renderCustomCategoryChips();
+    renderHeroQuickPills();
   });
 
   window.addEventListener('storage', (e) => {
@@ -1596,6 +2303,7 @@ function initCatalogMenu() {
       renderCategoryTabs();
       renderProducts();
       renderCustomCategoryChips();
+      renderHeroQuickPills();
     }
   });
 }
@@ -1631,6 +2339,7 @@ function renderCategoryTabs() {
   });
 
   tabsContainer.innerHTML = tabsHtml;
+  syncHeroQuickPillsActive();
 
   // Add click listeners
   tabsContainer.querySelectorAll('.category-tab').forEach(btn => {
@@ -2097,7 +2806,11 @@ function createProductCard(product) {
       </div>
 
       <div class="product-actions">
-        <button class="btn-card-order" data-order-product="${product.name}">
+        <button type="button" class="btn-card-add-cart" data-add-cart-id="${product.id}" aria-label="Add ${escapeHtml(product.name || 'Gift')} to cart">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+          <span class="btn-add-text">Add to Cart</span>
+        </button>
+        <button type="button" class="btn-card-order" data-order-product="${escapeHtml(product.name || 'Gift')}">
           <span>Buy Now</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
         </button>
@@ -2107,6 +2820,29 @@ function createProductCard(product) {
 
   // Attach Touch/Swipe & Navigation Listeners to Media Container
   setupProductCardCarousel(card, mediaList);
+
+  // Attach Add to Cart Button Listener
+  const addCartBtn = card.querySelector('.btn-card-add-cart');
+  if (addCartBtn) {
+    addCartBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      addToCart(product, 1);
+      showCartToast(product);
+
+      // Visual feedback on button
+      const originalHtml = addCartBtn.innerHTML;
+      addCartBtn.classList.add('added-success');
+      addCartBtn.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        <span>Added ✓</span>
+      `;
+      setTimeout(() => {
+        addCartBtn.classList.remove('added-success');
+        addCartBtn.innerHTML = originalHtml;
+      }, 1500);
+    });
+  }
 
   // Attach Buy Now Button → Open Order Details Modal
   const orderBtn = card.querySelector('.btn-card-order');
@@ -2292,24 +3028,42 @@ function initDesktopModeHint() {
   window.addEventListener('scroll', onScroll, { passive: true });
 }
 
-function initHeroQuickPills() {
-  const pills = document.querySelectorAll('.hero-quick-pill');
-  if (!pills.length) return;
+// Dynamic Hero Quick Category Discovery Pills (Mobile Hero Section — Synced with Database)
+function renderHeroQuickPills() {
+  const container = document.getElementById('heroQuickPills');
+  if (!container) return;
 
-  pills.forEach(pill => {
+  const categories = getCategories();
+  const isAllActive = !activeCategoryFilter || activeCategoryFilter === 'All';
+
+  let pillsHtml = `
+    <button type="button" class="hero-quick-pill ${isAllActive ? 'active' : ''}" data-cat="All">✨ All Offerings</button>
+  `;
+
+  categories.forEach(cat => {
+    const isActive = activeCategoryFilter && activeCategoryFilter.toLowerCase() === cat.name.toLowerCase();
+    const icon = cat.icon || '🎁';
+    pillsHtml += `
+      <button type="button" class="hero-quick-pill ${isActive ? 'active' : ''}" data-cat="${escapeHtml(cat.name)}">${icon} ${escapeHtml(cat.name)}</button>
+    `;
+  });
+
+  container.innerHTML = pillsHtml;
+
+  // Add click listeners to category pills
+  container.querySelectorAll('.hero-quick-pill').forEach(pill => {
     pill.addEventListener('click', (e) => {
       e.preventDefault();
       const targetCat = pill.getAttribute('data-cat') || 'All';
-      
-      pills.forEach(p => p.classList.toggle('active', p === pill));
 
-      // Trigger matching category tab in catalog
-      const targetTab = document.querySelector(`.category-tab[data-cat="${targetCat}"]`);
-      if (targetTab) {
-        targetTab.click();
-      }
+      activeFeaturedProductId = null;
+      activeCategoryFilter = targetCat;
 
-      // Smooth scroll to catalog section
+      syncHeroQuickPillsActive();
+      renderCategoryTabs();
+      renderProducts();
+
+      // Smooth scroll to catalog section with navbar offset
       const menuSection = document.getElementById('menu-section');
       if (menuSection) {
         const navOffset = 64;
@@ -2318,9 +3072,23 @@ function initHeroQuickPills() {
       }
     });
   });
+}
 
-  const exploreBtn = document.getElementById('heroExploreBtn');
-  if (exploreBtn) {
+function syncHeroQuickPillsActive() {
+  const pills = document.querySelectorAll('#heroQuickPills .hero-quick-pill');
+  pills.forEach(pill => {
+    const cat = pill.getAttribute('data-cat') || '';
+    const isActive = (cat === 'All' && (!activeCategoryFilter || activeCategoryFilter === 'All')) ||
+                     (cat.toLowerCase() === (activeCategoryFilter || '').toLowerCase());
+    pill.classList.toggle('active', isActive);
+  });
+}
+
+function initHeroQuickPills() {
+  renderHeroQuickPills();
+
+  const exploreButtons = document.querySelectorAll('#heroExploreBtn, #mobileHeroExploreBtn');
+  exploreButtons.forEach(exploreBtn => {
     exploreBtn.addEventListener('click', (e) => {
       e.preventDefault();
       const menuSection = document.getElementById('menu-section');
@@ -2330,7 +3098,7 @@ function initHeroQuickPills() {
         window.scrollTo({ top: targetPos, behavior: 'smooth' });
       }
     });
-  }
+  });
 }
 
 // --------------------------------------------------------------------------

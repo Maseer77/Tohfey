@@ -3,7 +3,7 @@
 // ==========================================================================
 
 import { trackOrder, subscribeToOrderUpdates, getStatusInfo } from './order-data.js';
-import { escapeHtml } from './security.js';
+import { escapeHtml, safeUrlAttr } from './security.js';
 
 // DOM Elements
 const trackSearchForm = document.getElementById('trackSearchForm');
@@ -283,19 +283,88 @@ function renderOrderTracking(order) {
     }
   }
 
+  // 4.5 Multi-Item Order Showcase
+  const trackItemsSection = document.getElementById('trackItemsSection');
+  const trackItemsCount = document.getElementById('trackItemsCount');
+  const trackItemsTable = document.getElementById('trackItemsTable');
+  const items = Array.isArray(order.items) && order.items.length > 0 ? order.items : null;
+
+  if (items && items.length > 0) {
+    if (trackItemsSection) trackItemsSection.style.display = 'block';
+    if (trackItemsCount) trackItemsCount.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
+    if (trackItemsTable) {
+      trackItemsTable.innerHTML = `
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th style="text-align: center;">Qty</th>
+            <th style="text-align: right;">Unit Price</th>
+            <th style="text-align: right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(it => {
+            const name = it.name || it.product_name || 'Curated Tohfa';
+            const qty = it.quantity || 1;
+            const price = Number(it.price) || 0;
+            const lineTotal = Number(it.total || it.total_amount || (price * qty));
+            const imgHtml = it.image
+              ? `<img src="${safeUrlAttr(it.image)}" alt="${escapeHtml(name)}" class="track-item-img">`
+              : `<div class="track-item-img" style="display:flex;align-items:center;justify-content:center;font-size:18px;">🎁</div>`;
+            return `
+              <tr>
+                <td>
+                  <div class="track-item-cell">
+                    ${imgHtml}
+                    <div>
+                      <div class="track-item-name">${escapeHtml(name)}</div>
+                      <div class="track-item-meta">${escapeHtml(it.category || 'Tohfey Exclusive')}</div>
+                    </div>
+                  </div>
+                </td>
+                <td align="center" style="font-weight: 700; color: #E4A853;">&times; ${qty}</td>
+                <td align="right" style="color: rgba(244, 239, 235, 0.7);">₹${price.toLocaleString('en-IN')}</td>
+                <td align="right" style="font-weight: 700; color: #FFFFFF;">₹${lineTotal.toLocaleString('en-IN')}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      `;
+    }
+    if (trackProductName) {
+      trackProductName.textContent = `${items.length} Items: ${items.map(i => i.name).slice(0, 2).join(', ')}${items.length > 2 ? '...' : ''}`;
+    }
+  } else {
+    if (trackItemsSection) trackItemsSection.style.display = 'none';
+    if (trackProductName) trackProductName.textContent = order.product_name || 'Bespoke Tohfa';
+  }
+
   // 5. Specification Grid
-  if (trackProductName) trackProductName.textContent = order.product_name || 'Bespoke Tohfa';
-  
   const unitPrice = parseFloat(order.product_price) || 0;
   const quantity = parseInt(order.quantity) || 1;
   const totalAmount = parseFloat(order.total_amount) || (unitPrice * quantity);
 
   if (trackQuantityTotal) {
-    trackQuantityTotal.innerHTML = `${quantity} ${quantity === 1 ? 'item' : 'items'} &bull; <span class="detail-val-highlight">₹${totalAmount.toLocaleString('en-IN')}</span>`;
+    const totalUnits = items ? items.reduce((s, it) => s + (it.quantity || 1), 0) : quantity;
+    trackQuantityTotal.innerHTML = `${totalUnits} ${totalUnits === 1 ? 'unit' : 'units'} &bull; <span class="detail-val-highlight">₹${totalAmount.toLocaleString('en-IN')}</span>`;
   }
 
   if (trackPaymentMethod) {
-    trackPaymentMethod.textContent = order.payment_method === 'online' ? 'UPI / Online Payment' : 'Cash on Delivery (COD)';
+    let proofUrl = order.payment_proof_url || '';
+    if (!proofUrl && order.special_instructions) {
+      const m = order.special_instructions.match(/\[Payment Proof:\s*([^\]]+)\]/i);
+      if (m && m[1]) proofUrl = m[1].trim();
+    }
+
+    if (order.payment_method === 'online') {
+      if (proofUrl) {
+        trackPaymentMethod.innerHTML = `UPI / Online &bull; <a href="${safeUrlAttr(proofUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-gold);text-decoration:underline;font-weight:600;">View Proof 📎</a>`;
+      } else {
+        trackPaymentMethod.textContent = 'UPI / Online Payment';
+      }
+    } else {
+      trackPaymentMethod.textContent = 'Cash on Delivery (COD)';
+    }
   }
 
   if (trackDeliveryCity) {

@@ -70,6 +70,14 @@
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
         </button>
+        <button class="nav-cart-btn" id="navCartBtn" aria-label="View Shopping Cart" title="View Gift Cart">
+          <svg class="nav-cart-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="nav-cart-badge" id="navCartBadge" style="display: none;">0</span>
+        </button>
         <a href="#customize-cta" class="btn btn-primary nav-cta">Curate a Tohfa</a>
         <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Toggle navigation menu" aria-expanded="false">
           <span class="hamburger-bar"></span>
@@ -139,9 +147,9 @@
           <!-- Slide 1: Primary Hero Image (Active on Mobile and Desktop) -->
           <div class="hero-slide active" data-slide-index="0" aria-label="Slide 1 of 2: Tales of Tohfey — Your Destination for Personalised Gifting">
             <picture class="hero-picture">
-              <!-- Mobile Retina 3x/2x sharp sources for phone displays -->
-              <source media="(max-width: 768px)" type="image/webp" srcset="./hero-slide-1-mobile.webp">
-              <source media="(max-width: 768px)" type="image/png" srcset="./hero-slide-1-mobile.png">
+              <!-- Mobile & Tablet Retina sharp sources -->
+              <source media="(max-width: 1024px)" type="image/webp" srcset="./hero-slide-1-mobile.webp">
+              <source media="(max-width: 1024px)" type="image/png" srcset="./hero-slide-1-mobile.png">
               <!-- Desktop Full HD sources -->
               <source type="image/webp" srcset="./hero-slide-1.webp">
               <img 
@@ -158,9 +166,9 @@
           <!-- Slide 2: More Than Just Gifts (Active with swipe on mobile and desktop) -->
           <div class="hero-slide" data-slide-index="1" aria-label="Slide 2 of 2: Tales of Tohfey — More Than Just Gifts">
             <picture class="hero-picture">
-              <!-- Mobile Retina 3x/2x sharp sources for phone displays -->
-              <source media="(max-width: 768px)" type="image/webp" srcset="./hero-slide-2-mobile.webp">
-              <source media="(max-width: 768px)" type="image/png" srcset="./hero-slide-2-mobile.png">
+              <!-- Mobile & Tablet Retina sharp sources -->
+              <source media="(max-width: 1024px)" type="image/webp" srcset="./hero-slide-2-mobile.webp">
+              <source media="(max-width: 1024px)" type="image/png" srcset="./hero-slide-2-mobile.png">
               <!-- Desktop Full HD sources -->
               <source type="image/webp" srcset="./hero-slide-2.webp">
               <img 
@@ -234,13 +242,9 @@
             </button>
           </div>
 
-          <!-- Quick Discovery Occasion / Category Pills (Mobile Quick Jump) -->
+          <!-- Quick Discovery Occasion / Category Pills (Mobile Quick Jump - Populated Dynamically from Database) -->
           <div class="hero-quick-pills" id="heroQuickPills" aria-label="Popular Categories">
-            <button type="button" class="hero-quick-pill active" data-cat="All">✨ All Offerings</button>
-            <button type="button" class="hero-quick-pill" data-cat="Hampers">🎁 Hampers</button>
-            <button type="button" class="hero-quick-pill" data-cat="Bouquets">💐 Bouquets</button>
-            <button type="button" class="hero-quick-pill" data-cat="Nikahnama">📜 Nikahnama</button>
-            <button type="button" class="hero-quick-pill" data-cat="Keepsakes">✨ Keepsakes</button>
+            <!-- Dynamically populated from database via renderHeroQuickPills() -->
           </div>
 
           <!-- Trust & Service Highlights Strip -->
@@ -448,7 +452,7 @@
         <h3 class="modal-title" id="orderModalTitle">Complete Your Order</h3>
       </div>
 
-      <!-- Selected Product Showcase & Quantity -->
+      <!-- Selected Product Showcase & Quantity (Single Item Direct Buy) -->
       <div class="order-product-banner" id="orderProductBanner" style="display: none;">
         <div class="order-product-info-wrap">
           <span class="order-product-badge">Selected Tohfa</span>
@@ -463,6 +467,15 @@
             <button type="button" class="qty-btn" id="qtyPlusBtn" aria-label="Increase quantity">+</button>
           </div>
         </div>
+      </div>
+
+      <!-- Multiple Items Showcase (Cart Checkout) -->
+      <div class="order-cart-items-banner" id="orderCartSummaryWrap" style="display: none;">
+        <div class="order-cart-summary-header">
+          <span class="order-cart-summary-title">🎁 Items in Your Order</span>
+          <span class="order-cart-summary-count" id="orderCartSummaryCount">0 items</span>
+        </div>
+        <div class="order-cart-items-list" id="orderCartSummaryList"></div>
       </div>
 
       <form class="modal-form" id="orderDetailsForm">
@@ -523,6 +536,102 @@
                 </div>
               </div>
             </label>
+          </div>
+
+          <!-- UPI Scanner & Payment Proof Panel (Expands when UPI/Online is selected) -->
+          <div class="upi-payment-panel" id="upiPaymentPanel" style="display: none;">
+            <div class="upi-header-banner">
+              <div class="upi-header-brand">
+                <span class="upi-crest-symbol">✦</span>
+                <span class="upi-header-title">Direct UPI Instant Transfer</span>
+              </div>
+              <span class="upi-safe-pill">Zero Transaction Fees</span>
+            </div>
+
+            <!-- Step 1: Scan & Pay -->
+            <div class="upi-step-heading">
+              <span class="upi-step-badge">STEP 1</span>
+              <span class="upi-step-title">Scan QR or Pay to UPI ID</span>
+            </div>
+
+            <div class="upi-card-layout">
+              <!-- QR Scanner Box -->
+              <div class="upi-qr-card-box">
+                <div class="upi-qr-frame" title="Scan using any UPI app">
+                  <img src="/upi-qr.jpg" alt="UPI QR Code - Firdos Mehmood Shemle" class="upi-qr-img" id="upiQrImage">
+                </div>
+                <div class="upi-apps-row">
+                  <span class="upi-app-pill">GPay</span>
+                  <span class="upi-app-pill">PhonePe</span>
+                  <span class="upi-app-pill">Paytm</span>
+                  <span class="upi-app-pill">BHIM</span>
+                </div>
+              </div>
+
+              <!-- UPI ID & Payee details -->
+              <div class="upi-details-col">
+                <div class="upi-payee-badge">
+                  <span class="upi-verified-icon">✓</span>
+                  <div>
+                    <div class="upi-verified-label">Verified Payee</div>
+                    <strong class="upi-payee-name">Firdos Mehmood Shemle</strong>
+                  </div>
+                </div>
+
+                <!-- Copyable UPI ID Box -->
+                <div class="upi-copy-field">
+                  <div class="upi-copy-label">UPI ID (Tap to Copy)</div>
+                  <div class="upi-copy-row" id="upiCopyRow" role="button" tabindex="0" title="Click to copy UPI ID">
+                    <code class="upi-id-text" id="upiIdText">9527775380@ptaxis</code>
+                    <button type="button" class="btn-copy-upi" id="btnCopyUpi" aria-label="Copy UPI ID">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                      <span id="btnCopyUpiText">Copy</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Direct UPI Deep Link for Mobile Devices -->
+                <a href="upi://pay?pa=9527775380@ptaxis&pn=Firdos%20Mehmood%20Shemle&cu=INR" class="btn-upi-deeplink" id="btnUpiDeepLink">
+                  <span>⚡ Pay via Any UPI App</span>
+                </a>
+                <span class="upi-quick-note">Instant payment on phones with GPay, PhonePe, Paytm, etc.</span>
+              </div>
+            </div>
+
+            <!-- Step 2: Proof Upload Section -->
+            <div class="upi-upload-proof-box">
+              <div class="upi-step-heading">
+                <span class="upi-proof-step">STEP 2</span>
+                <strong class="upi-upload-label">Attach Screenshot of Payment <span class="required-star">*</span></strong>
+              </div>
+              <p class="upi-upload-explainer">
+                Please attach the screenshot of your completed UPI transaction. It will be verified by our team and attached to your official order confirmation email as payment proof.
+              </p>
+
+              <div class="upi-dropzone" id="upiProofDropzone">
+                <input type="file" id="orderPaymentProofInput" accept="image/png, image/jpeg, image/jpg, image/webp" class="upi-file-hidden">
+                <div class="upi-dropzone-empty" id="upiDropzoneEmpty">
+                  <div class="upi-dropzone-icon">📷</div>
+                  <div class="upi-dropzone-texts">
+                    <strong>Click or Drag &amp; Drop Payment Screenshot</strong>
+                    <span>Supports JPG, PNG, WebP (Max 10MB)</span>
+                  </div>
+                </div>
+
+                <div class="upi-dropzone-selected" id="upiDropzoneSelected" style="display: none;">
+                  <img id="upiProofThumbnail" src="" alt="Payment Proof Screenshot">
+                  <div class="upi-selected-info">
+                    <span class="upi-selected-name" id="upiSelectedName">screenshot.jpg</span>
+                    <span class="upi-selected-size" id="upiSelectedSize">240 KB</span>
+                    <span class="upi-selected-tag">✓ Ready to attach to confirmation email</span>
+                  </div>
+                  <button type="button" class="btn-remove-proof" id="btnRemoveProof" title="Remove Screenshot" aria-label="Remove screenshot">&times;</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -798,6 +907,116 @@
       </div>
     </div>
   </div>
+
+  <!-- Floating Cart Trigger (Sticky mobile / scroll helper) -->
+  <button type="button" class="floating-cart-btn" id="floatingCartBtn" aria-label="View Shopping Cart" style="display: none;">
+    <div class="floating-cart-inner">
+      <div class="floating-cart-icon-wrap">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <path d="M16 10a4 4 0 0 1-8 0"></path>
+        </svg>
+        <span class="floating-cart-badge" id="floatingCartBadge">0</span>
+      </div>
+      <div class="floating-cart-text">
+        <span class="floating-cart-title">Cart</span>
+        <span class="floating-cart-total" id="floatingCartTotal">₹0</span>
+      </div>
+    </div>
+  </button>
+
+  <!-- Tohfey Luxury Cart Drawer -->
+  <div class="cart-drawer-wrapper" id="cartDrawerWrapper" aria-hidden="true">
+    <div class="cart-drawer-backdrop" id="cartBackdrop"></div>
+    <aside class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartDrawerTitle">
+      <div class="cart-drawer-header">
+        <div class="cart-header-title-wrap">
+          <span class="cart-header-tag">CURATED GIFTING</span>
+          <h3 class="cart-drawer-title" id="cartDrawerTitle">Your Gift Cart</h3>
+        </div>
+        <button type="button" class="cart-drawer-close" id="cartDrawerCloseBtn" aria-label="Close cart drawer" title="Close Cart (Esc)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Free Gift Box & Packaging Promo Bar -->
+      <div class="cart-promo-banner">
+        <span class="cart-promo-icon">✨</span>
+        <span class="cart-promo-text">Includes <strong>Signature Velvet Gift Box</strong> &amp; Handwritten Card</span>
+      </div>
+
+      <div class="cart-drawer-body">
+        <!-- Empty Cart State -->
+        <div class="cart-empty-state" id="cartEmptyState">
+          <div class="cart-empty-emblem">🎁</div>
+          <h4 class="cart-empty-title">Your Gift Cart is Empty</h4>
+          <p class="cart-empty-subtitle">Explore our collection of bespoke hampers, eternal roses &amp; luxury keepsakes to curate your perfect tohfa.</p>
+          <button type="button" class="btn btn-primary btn-sm cart-empty-btn" id="cartExploreBtn">
+            <span>Explore Collections</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
+        </div>
+
+        <!-- Populated Cart Items List -->
+        <div class="cart-items-list" id="cartItemsList" style="display: none;"></div>
+      </div>
+
+      <!-- Cart Drawer Footer (Subtotal & Checkout Action) -->
+      <div class="cart-drawer-footer" id="cartDrawerFooter" style="display: none;">
+        <!-- Savings Pill if discounts exist -->
+        <div class="cart-savings-pill" id="cartSavingsPill" style="display: none;">
+          <span>🎉 You're saving <strong id="cartSavingsAmount">₹0</strong> on this order!</span>
+        </div>
+
+        <div class="cart-summary-rows">
+          <div class="cart-summary-row">
+            <span>Items Subtotal (<span id="cartFooterCount">0</span> items)</span>
+            <strong id="cartFooterSubtotal">₹0</strong>
+          </div>
+          <div class="cart-summary-row">
+            <span>Luxury Packaging &amp; Ribbon</span>
+            <span class="cart-free-tag">FREE</span>
+          </div>
+          <div class="cart-summary-divider"></div>
+          <div class="cart-summary-row cart-total-row">
+            <span>Total Price</span>
+            <strong class="cart-total-amount" id="cartFooterTotal">₹0</strong>
+          </div>
+        </div>
+
+        <div class="cart-actions-group">
+          <button type="button" class="btn btn-primary btn-full cart-checkout-btn" id="cartCheckoutBtn">
+            <span>Proceed to Checkout</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+          <div class="cart-secondary-actions">
+            <button type="button" class="cart-link-btn" id="cartContinueShoppingBtn">Continue Shopping</button>
+            <span class="cart-link-divider">&bull;</span>
+            <button type="button" class="cart-link-btn cart-clear-btn" id="cartClearBtn">Clear Cart</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Added to Cart Toast Notification -->
+  <aside class="cart-toast" id="cartToast" aria-live="polite" role="status">
+    <div class="cart-toast-inner">
+      <div class="cart-toast-thumb" id="cartToastThumb">🎁</div>
+      <div class="cart-toast-content">
+        <span class="cart-toast-title">Added to your cart</span>
+        <p class="cart-toast-name" id="cartToastName">Artisanal Tohfa</p>
+      </div>
+      <button type="button" class="cart-toast-action" id="cartToastAction">View Cart &rarr;</button>
+    </div>
+  </aside>
 
   <script type="module" src="./main.js"></script>
 </body>

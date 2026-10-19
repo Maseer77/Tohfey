@@ -1848,6 +1848,11 @@ function renderOrdersTable() {
     const cleanPhone = (order.customer_phone || '').replace(/\D/g, '');
     const amountFormatted = order.total_amount ? `₹${Number(order.total_amount).toLocaleString('en-IN')}` : 'Consultation';
     const paymentLabel = order.payment_method === 'online' ? 'UPI' : 'COD';
+    const hasItems = Array.isArray(order.items) && order.items.length > 0;
+    const itemsCount = hasItems ? order.items.length : (order.quantity || 1);
+    const prodTitle = hasItems
+      ? `${order.items.length} Products: ${order.items.map(i => i.name).slice(0, 2).join(', ')}${order.items.length > 2 ? '...' : ''}`
+      : (order.product_name || 'Tohfa');
 
     return `
       <tr class="order-table-row" data-order-id="${order.id}">
@@ -1871,8 +1876,8 @@ function renderOrdersTable() {
         </td>
         <td>
           <div class="order-product-cell">
-            <span class="product-title">${escapeHtml(order.product_name || 'Tohfa')}</span>
-            <span class="product-qty-badge">&times; ${order.quantity || 1}</span>
+            <span class="product-title" title="${escapeHtml(prodTitle)}">${escapeHtml(prodTitle)}</span>
+            <span class="product-qty-badge" title="${hasItems ? `${itemsCount} distinct products` : `${order.quantity || 1} units`}">${hasItems ? `🛍️ ${itemsCount} items` : `&times; ${order.quantity || 1}`}</span>
           </div>
         </td>
         <td>
@@ -1973,10 +1978,46 @@ function openOrderManageModal(orderId) {
     }
   }
 
-  // Product & Payment
-  if (modalProductName) modalProductName.textContent = order.product_name || 'Tohfa';
-  if (modalProductCategory) modalProductCategory.textContent = order.product_category || 'Artisanal';
-  if (modalProductQuantity) modalProductQuantity.textContent = `${order.quantity || 1} unit(s)`;
+  // Product & Payment & Multi-Item Package Breakdown
+  const modalCartItemsSection = document.getElementById('modalCartItemsSection');
+  const modalCartItemsCount = document.getElementById('modalCartItemsCount');
+  const modalCartItemsList = document.getElementById('modalCartItemsList');
+  const items = Array.isArray(order.items) && order.items.length > 0 ? order.items : null;
+
+  if (items && items.length > 0) {
+    if (modalCartItemsSection) modalCartItemsSection.style.display = 'block';
+    if (modalCartItemsCount) modalCartItemsCount.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
+    if (modalCartItemsList) {
+      modalCartItemsList.innerHTML = items.map(it => {
+        const name = it.name || it.product_name || 'Curated Tohfa';
+        const qty = it.quantity || 1;
+        const price = Number(it.price) || 0;
+        const lineTotal = Number(it.total || it.total_amount || (price * qty));
+        return `
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #FAF7F2; border: 1px solid rgba(200, 155, 120, 0.25); border-radius: 6px; font-size: 0.82rem;">
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+              ${it.image ? `<img src="${escapeHtml(it.image)}" style="width: 28px; height: 28px; border-radius: 4px; object-fit: cover; flex-shrink: 0;">` : `<span style="font-size: 16px;">🎁</span>`}
+              <div style="min-width: 0; flex: 1;">
+                <div style="font-weight: 600; color: #1a1a2e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(name)}</div>
+                <div style="font-size: 0.72rem; color: #718096;">${escapeHtml(it.category || 'Tohfey Exclusive')} &bull; Qty: ${qty} &bull; ₹${price.toLocaleString('en-IN')}</div>
+              </div>
+            </div>
+            <strong style="margin-left: 8px; white-space: nowrap; color: #1a1a2e;">₹${lineTotal.toLocaleString('en-IN')}</strong>
+          </div>
+        `;
+      }).join('');
+    }
+    const totalUnits = items.reduce((s, it) => s + (it.quantity || 1), 0);
+    if (modalProductName) modalProductName.textContent = `${items.length} Products (${items.map(i => i.name).slice(0, 2).join(', ')}${items.length > 2 ? '...' : ''})`;
+    if (modalProductCategory) modalProductCategory.textContent = 'Multi-Product Package';
+    if (modalProductQuantity) modalProductQuantity.textContent = `${totalUnits} total unit(s)`;
+  } else {
+    if (modalCartItemsSection) modalCartItemsSection.style.display = 'none';
+    if (modalProductName) modalProductName.textContent = order.product_name || 'Tohfa';
+    if (modalProductCategory) modalProductCategory.textContent = order.product_category || 'Artisanal';
+    if (modalProductQuantity) modalProductQuantity.textContent = `${order.quantity || 1} unit(s)`;
+  }
+
   if (modalTotalAmount) {
     modalTotalAmount.textContent = order.total_amount ? `₹${Number(order.total_amount).toLocaleString('en-IN')}` : 'Consultation';
   }
@@ -2186,25 +2227,34 @@ function exportOrdersToCSV() {
     'Admin Notes'
   ];
 
-  const rows = orders.map(o => [
-    o.id,
-    o.created_at,
-    o.status,
-    `"${(o.customer_name || '').replace(/"/g, '""')}"`,
-    `"${(o.customer_phone || '').replace(/"/g, '""')}"`,
-    `"${(o.customer_email || '').replace(/"/g, '""')}"`,
-    `"${(o.delivery_city || '').replace(/"/g, '""')}"`,
-    `"${(o.delivery_address || '').replace(/"/g, '""')}"`,
-    o.delivery_date,
-    `"${(o.product_name || '').replace(/"/g, '""')}"`,
-    `"${(o.product_category || '').replace(/"/g, '""')}"`,
-    o.quantity || 1,
-    o.product_price || 0,
-    o.total_amount || 0,
-    o.payment_method || 'cod',
-    `"${(o.special_instructions || '').replace(/"/g, '""')}"`,
-    `"${(o.admin_notes || '').replace(/"/g, '""')}"`
-  ]);
+  const rows = orders.map(o => {
+    const hasItems = Array.isArray(o.items) && o.items.length > 0;
+    const prodText = hasItems
+      ? o.items.map(i => `${i.name || 'Tohfa'} (x${i.quantity || 1})`).join('; ')
+      : (o.product_name || '');
+    const catText = hasItems ? 'Multi-Product' : (o.product_category || '');
+    const qtyVal = hasItems ? o.items.reduce((s, i) => s + (i.quantity || 1), 0) : (o.quantity || 1);
+
+    return [
+      o.id,
+      o.created_at,
+      o.status,
+      `"${(o.customer_name || '').replace(/"/g, '""')}"`,
+      `"${(o.customer_phone || '').replace(/"/g, '""')}"`,
+      `"${(o.customer_email || '').replace(/"/g, '""')}"`,
+      `"${(o.delivery_city || '').replace(/"/g, '""')}"`,
+      `"${(o.delivery_address || '').replace(/"/g, '""')}"`,
+      o.delivery_date,
+      `"${prodText.replace(/"/g, '""')}"`,
+      `"${catText.replace(/"/g, '""')}"`,
+      qtyVal,
+      o.product_price || 0,
+      o.total_amount || 0,
+      o.payment_method || 'cod',
+      `"${(o.special_instructions || '').replace(/"/g, '""')}"`,
+      `"${(o.admin_notes || '').replace(/"/g, '""')}"`
+    ];
+  });
 
   const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
