@@ -1823,6 +1823,8 @@ body {
     display: block !important;
     visibility: visible !important;
     opacity: 1 !important;
+    overflow: visible !important;
+    width: 100% !important;
   }
 
   .navbar.scrolled {
@@ -1832,43 +1834,50 @@ body {
   }
 
   .nav-container {
-    padding: 0 14px !important;
+    padding: 0 12px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    position: relative !important;
+    position: static !important;
     width: 100% !important;
+    max-width: 100% !important;
     box-sizing: border-box !important;
+    overflow: visible !important;
   }
 
   .brand-logo {
     display: inline-flex !important;
     align-items: center !important;
     gap: 6px !important;
-    flex-shrink: 0 !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
     text-decoration: none !important;
+    overflow: hidden !important;
   }
 
   .brand-crest-img {
-    height: 36px !important;
+    height: 34px !important;
     width: auto !important;
     display: block !important;
     object-fit: contain !important;
+    flex-shrink: 0 !important;
   }
 
   .brand-wordmark-img {
-    height: 26px !important;
+    height: 24px !important;
     width: auto !important;
-    max-width: 125px !important;
+    max-width: 110px !important;
     display: block !important;
     object-fit: contain !important;
     transform: translateY(1px) !important;
+    flex-shrink: 1 !important;
+    min-width: 0 !important;
   }
 
   .nav-actions {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 6px !important;
     flex-shrink: 0 !important;
   }
 
@@ -1892,16 +1901,7 @@ body {
   }
 
   .nav-cta {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 7px 12px !important;
-    font-size: 0.74rem !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.02em !important;
-    border-radius: var(--radius-full) !important;
-    box-shadow: 0 3px 10px rgba(197, 145, 96, 0.3) !important;
-    white-space: nowrap !important;
+    display: none !important;
   }
 
   .mobile-menu-toggle {
@@ -1935,6 +1935,7 @@ body {
     border-radius: 2px !important;
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
     transform-origin: center !important;
+    pointer-events: none !important;
   }
 
   .mobile-menu-toggle.active .hamburger-bar:nth-child(1) {
@@ -1953,7 +1954,7 @@ body {
     display: flex !important;
     flex-direction: column !important;
     position: absolute !important;
-    top: calc(100% + 1px) !important;
+    top: 100% !important;
     left: 0 !important;
     right: 0 !important;
     width: 100% !important;
@@ -1970,6 +1971,7 @@ body {
     transform: translateY(-10px) !important;
     pointer-events: none !important;
     box-sizing: border-box !important;
+    z-index: 99999 !important;
     transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), 
                 transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), 
                 visibility 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -2920,6 +2922,29 @@ body {
   transform: translateY(-4px);
   box-shadow: var(--shadow-md);
   border-color: var(--card-border-hover);
+}
+
+/* Luxurious Golden Pulse Highlight when redirected from Spotlight Story */
+@keyframes productCardGlowPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(197, 145, 96, 0.7), 0 8px 24px rgba(33, 25, 21, 0.12);
+    border-color: var(--accent-gold);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(197, 145, 96, 0.35), 0 16px 36px rgba(122, 27, 42, 0.2);
+    border-color: var(--accent-gold);
+  }
+  100% {
+    box-shadow: 0 0 0 4px rgba(197, 145, 96, 0.2), 0 10px 28px rgba(33, 25, 21, 0.12);
+    border-color: var(--accent-gold);
+  }
+}
+
+.product-card.product-card-highlighted {
+  border-color: var(--accent-gold) !important;
+  animation: productCardGlowPulse 1.6s ease-in-out infinite alternate !important;
+  transform: translateY(-4px) scale(1.015) !important;
+  z-index: 5;
 }
 
 /* Multi-Media Carousel Container */

@@ -279,8 +279,7 @@ if (cartClearBtn) {
 if (cartExploreBtn) {
   cartExploreBtn.addEventListener('click', () => {
     closeCartDrawer();
-    const menuSec = document.getElementById('menu-section');
-    if (menuSec) menuSec.scrollIntoView({ behavior: 'smooth' });
+    scrollToProductResults();
   });
 }
 if (cartCheckoutBtn) {
@@ -2213,10 +2212,42 @@ function updateMuteIcons() {
   }
 }
 
+// --------------------------------------------------------------------------
+// Navigation & Product Scroll Helpers (Bypassing Spotlight to go straight to products)
+// --------------------------------------------------------------------------
+function scrollToProductResults() {
+  const target = document.querySelector('.category-status-row') || document.getElementById('productsGrid');
+  if (target) {
+    const navHeight = 72;
+    const targetPos = window.scrollY + target.getBoundingClientRect().top - navHeight - 12;
+    window.scrollTo({ top: Math.max(0, targetPos), behavior: 'smooth' });
+  }
+}
+
+function scrollToProductCard(productId) {
+  const card = document.getElementById(`product-${productId}`);
+  if (card) {
+    const navHeight = 75;
+    const cardRect = card.getBoundingClientRect();
+    const targetPos = window.scrollY + cardRect.top - navHeight - 16;
+    window.scrollTo({ top: Math.max(0, targetPos), behavior: 'smooth' });
+
+    // Golden pulse glow highlight animation
+    card.classList.remove('product-card-highlighted');
+    void card.offsetWidth; // Force reflow
+    card.classList.add('product-card-highlighted');
+    setTimeout(() => {
+      card.classList.remove('product-card-highlighted');
+    }, 3200);
+  } else {
+    scrollToProductResults();
+  }
+}
+
 function redirectToStoryProduct(story) {
   if (!story) return;
 
-  // 1. Close story viewer modal if open
+  // 1. Close story viewer modal immediately if open
   closeStoryViewerModal();
 
   const allProducts = getProducts();
@@ -2232,36 +2263,57 @@ function redirectToStoryProduct(story) {
   }
 
   if (matchedProduct) {
-    // When user clicks Buy Now / Order on a story, filter the menu so ONLY that product appears (just like searching for it)
-    activeFeaturedProductId = matchedProduct.id;
-    activeSearchQuery = matchedProduct.name;
+    // Check if catalog was filtered; reset filters cleanly without performing any search
+    const wasFiltered = activeSearchQuery || activeCategoryFilter !== 'All' || isDiscountFilterActive || activeFeaturedProductId;
+
+    activeFeaturedProductId = null;
+    activeSearchQuery = '';
     activeCategoryFilter = 'All';
     isDiscountFilterActive = false;
 
-    // Sync navbar search input
+    // Keep navbar search input clean
     const navSearchInput = document.getElementById('navbarSearchInput');
     const navSearchClearBtn = document.getElementById('navbarSearchClearBtn');
-    if (navSearchInput) navSearchInput.value = matchedProduct.name;
-    if (navSearchClearBtn) navSearchClearBtn.style.display = 'flex';
+    if (navSearchInput) navSearchInput.value = '';
+    if (navSearchClearBtn) navSearchClearBtn.style.display = 'none';
 
     // Clear active search pills
     const navSearchPills = document.querySelectorAll('#navbarSearchPills .nav-search-pill');
     navSearchPills.forEach(pill => pill.classList.remove('active'));
 
-    renderCategoryTabs();
-    renderProducts();
+    // Re-render only if filters were previously active, ensuring product is visible
+    if (wasFiltered) {
+      renderCategoryTabs();
+      renderProducts();
+    }
 
-    // Smooth scroll down to the menu section
-    const menuSection = document.getElementById('menu-section');
-    if (menuSection) {
-      menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Immediately locate the product card in DOM
+    const card = document.getElementById(`product-${matchedProduct.id}`);
+    if (card) {
+      card.style.opacity = '1';
+      card.style.filter = 'none';
+      card.classList.remove('product-card-enter');
+
+      const navHeight = 72;
+      const cardRect = card.getBoundingClientRect();
+      const targetPos = window.scrollY + cardRect.top - navHeight - 16;
+      window.scrollTo({ top: Math.max(0, targetPos), behavior: 'smooth' });
+
+      card.classList.remove('product-card-highlighted');
+      void card.offsetWidth; // Force reflow
+      card.classList.add('product-card-highlighted');
+      setTimeout(() => {
+        card.classList.remove('product-card-highlighted');
+      }, 3500);
+    } else {
+      // Fallback if card element wasn't rendered yet
+      renderCategoryTabs();
+      renderProducts();
+      scrollToProductCard(matchedProduct.id);
     }
   } else {
-    // Graceful fallback: navigate to curated menu offerings
-    const menuSection = document.getElementById('menu-section');
-    if (menuSection) {
-      menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    // Graceful fallback: navigate directly to products grid
+    scrollToProductResults();
   }
 }
 
@@ -2463,7 +2515,18 @@ function initProductSearch() {
         }
 
         renderProducts();
-      }, 90);
+
+        // If user typed a search query while at the top of page, smoothly scroll to product results
+        if (activeSearchQuery.length >= 2) {
+          const target = document.querySelector('.category-status-row') || document.getElementById('productsGrid');
+          if (target) {
+            const rect = target.getBoundingClientRect();
+            if (rect.top > window.innerHeight * 0.75) {
+              scrollToProductResults();
+            }
+          }
+        }
+      }, 110);
     });
 
     // Keyboard handlers inside search input
@@ -2480,11 +2543,8 @@ function initProductSearch() {
         }
         closeNavbarSearch();
       } else if (e.key === 'Enter') {
-        // Pressing Enter navigates smoothly to results in menu section
-        const menuSection = document.getElementById('menu-section');
-        if (menuSection) {
-          menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        // Pressing Enter navigates smoothly directly to product results (bypassing spotlight)
+        scrollToProductResults();
       }
     });
   }
@@ -2525,10 +2585,7 @@ function initProductSearch() {
         pill.classList.toggle('active', isDiscountFilterActive);
         renderProducts();
 
-        const menuSection = document.getElementById('menu-section');
-        if (menuSection) {
-          menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        scrollToProductResults();
         return;
       }
 
@@ -2551,10 +2608,7 @@ function initProductSearch() {
         }
         renderProducts();
 
-        const menuSection = document.getElementById('menu-section');
-        if (menuSection) {
-          menuSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        scrollToProductResults();
       }
     });
   }
@@ -3063,13 +3117,8 @@ function renderHeroQuickPills() {
       renderCategoryTabs();
       renderProducts();
 
-      // Smooth scroll to catalog section with navbar offset
-      const menuSection = document.getElementById('menu-section');
-      if (menuSection) {
-        const navOffset = 64;
-        const targetPos = menuSection.getBoundingClientRect().top + window.scrollY - navOffset;
-        window.scrollTo({ top: targetPos, behavior: 'smooth' });
-      }
+      // Smooth scroll directly to catalog product offerings (bypassing spotlight)
+      scrollToProductResults();
     });
   });
 }
@@ -3091,12 +3140,7 @@ function initHeroQuickPills() {
   exploreButtons.forEach(exploreBtn => {
     exploreBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      const menuSection = document.getElementById('menu-section');
-      if (menuSection) {
-        const navOffset = 64;
-        const targetPos = menuSection.getBoundingClientRect().top + window.scrollY - navOffset;
-        window.scrollTo({ top: targetPos, behavior: 'smooth' });
-      }
+      scrollToProductResults();
     });
   });
 }
