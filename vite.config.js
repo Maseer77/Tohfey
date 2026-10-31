@@ -245,6 +245,7 @@ function copyStaticAssetsPlugin() {
 }
 
 export default defineConfig({
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   plugins: [catalogApiPlugin(), copyStaticAssetsPlugin()],
   server: {
     port: 5173,

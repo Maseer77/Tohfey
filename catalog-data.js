@@ -344,7 +344,7 @@ export async function fetchFromSupabase(silent = false) {
     const [catRes, prodRes, settingsRes] = await Promise.all([
       supabase.from('categories').select('*').order('sort_order', { ascending: true }),
       supabase.from('products').select('*').order('sort_order', { ascending: true }),
-      supabase.from('site_settings').select('*').catch(() => ({ data: null }))
+      supabase.from('site_settings').select('*').then(r => r, () => ({ data: null }))
     ]);
 
     if (catRes.error) throw catRes.error;

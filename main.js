@@ -2332,6 +2332,14 @@ let searchDebounceTimer = null;
 
 
 
+function matchesCategory(prodCategory, targetCategory) {
+  if (!prodCategory || !targetCategory) return false;
+  const p = String(prodCategory).trim().toLowerCase();
+  const t = String(targetCategory).trim().toLowerCase();
+  if (p === t) return true;
+  return p.replace(/s$/, '') === t.replace(/s$/, '');
+}
+
 function initCatalogMenu() {
   const categoryTabsContainer = document.getElementById('categoryTabs');
   const productsGrid = document.getElementById('productsGrid');
@@ -2379,8 +2387,8 @@ function renderCategoryTabs() {
 
   // Dynamic Categories
   categories.forEach(cat => {
-    const catCount = products.filter(p => p.category?.toLowerCase() === cat.name.toLowerCase()).length;
-    const isActive = activeCategoryFilter.toLowerCase() === cat.name.toLowerCase();
+    const catCount = products.filter(p => matchesCategory(p.category, cat.name)).length;
+    const isActive = matchesCategory(activeCategoryFilter, cat.name);
     tabsHtml += `
       <button class="category-tab ${isActive ? 'active' : ''}" data-cat="${cat.name}" role="tab" aria-selected="${isActive}">
         <span class="tab-icon">${cat.icon || '🎁'}</span>
@@ -2641,7 +2649,7 @@ function renderProducts() {
 
     // 1. Category Filter
     if (activeCategoryFilter !== 'All') {
-      if (product.category?.toLowerCase() !== activeCategoryFilter.toLowerCase()) {
+      if (!matchesCategory(product.category, activeCategoryFilter)) {
         return false;
       }
     }
@@ -3095,7 +3103,7 @@ function renderHeroQuickPills() {
   `;
 
   categories.forEach(cat => {
-    const isActive = activeCategoryFilter && activeCategoryFilter.toLowerCase() === cat.name.toLowerCase();
+    const isActive = matchesCategory(activeCategoryFilter, cat.name);
     const icon = cat.icon || '🎁';
     pillsHtml += `
       <button type="button" class="hero-quick-pill ${isActive ? 'active' : ''}" data-cat="${escapeHtml(cat.name)}">${icon} ${escapeHtml(cat.name)}</button>
@@ -3128,7 +3136,7 @@ function syncHeroQuickPillsActive() {
   pills.forEach(pill => {
     const cat = pill.getAttribute('data-cat') || '';
     const isActive = (cat === 'All' && (!activeCategoryFilter || activeCategoryFilter === 'All')) ||
-                     (cat.toLowerCase() === (activeCategoryFilter || '').toLowerCase());
+                     matchesCategory(activeCategoryFilter, cat);
     pill.classList.toggle('active', isActive);
   });
 }
